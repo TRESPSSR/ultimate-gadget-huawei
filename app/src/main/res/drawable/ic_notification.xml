@@ -1,15 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Status-bar glyph derived from the UltimateGadget launcher artwork (alpha only). -->
+<!-- The watch of the launcher icon for the status bar, which only keeps the alpha. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="72"
-    android:viewportHeight="72">
-    <group android:translateX="-18" android:translateY="-18">
-        <path android:pathData="M42,22 h24 a4,4 0 0 1 4,4 v12 h-32 v-12 a4,4 0 0 1 4,-4 z" android:fillColor="#FFFFFFFF"/>
-        <path android:pathData="M38,70 h32 v12 a4,4 0 0 1 -4,4 h-24 a4,4 0 0 1 -4,-4 v-12 z" android:fillColor="#FFFFFFFF"/>
-        <path android:pathData="M48,30 h12 a14,14 0 0 1 14,14 v20 a14,14 0 0 1 -14,14 h-12 a14,14 0 0 1 -14,-14 v-20 a14,14 0 0 1 14,-14 z M48,36 a9,9 0 0 0 -9,9 v18 a9,9 0 0 0 9,9 h12 a9,9 0 0 0 9,-9 v-18 a9,9 0 0 0 -9,-9 z" android:fillColor="#FFFFFFFF" android:fillType="evenOdd"/>
-        <path android:pathData="M74,48 h4 a1.5,1.5 0 0 1 1.5,1.5 v9 a1.5,1.5 0 0 1 -1.5,1.5 h-4 z" android:fillColor="#FFFFFFFF"/>
-        <path android:pathData="M42,54 L48,54 L51,45 L55,63 L59,49 L62,54 L66,54" android:strokeColor="#FFFFFFFF" android:strokeWidth="3.2" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <group
+        android:translateX="-22"
+        android:translateY="-22">
+        <path
+            android:fillAlpha="0.6"
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M58.15,78.69L57.9,79.71C57.1,82.92 53.84,84.88 50.62,84.08L42.86,82.14C39.65,81.34 37.69,78.08 38.49,74.87L38.75,73.84Q45.3,79 54,79Q56.14,79 58.15,78.69ZM57.38,23.92L65.14,25.86C68.35,26.66 70.31,29.92 69.51,33.13L69.25,34.16Q62.7,29 54,29Q51.86,29 49.85,29.31L50.1,28.29C50.9,25.08 54.16,23.12 57.38,23.92Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M31,54C31,41.3 41.3,31 54,31C66.7,31 77,41.3 77,54C77,66.7 66.7,77 54,77C41.3,77 31,66.7 31,54ZM39.5,52.6Q37.1,52.6 37.1,55Q37.1,57.4 39.5,57.4L46.5,57.4Q48.05,57.4 48.69,55.98L50.61,51.72L54.71,64.72Q55.07,65.87 55.83,66.26Q56.58,66.65 57.72,66.29Q58.75,65.96 59.19,64.97L62.56,57.4L68.5,57.4Q70.9,57.4 70.9,55Q70.9,52.6 68.5,52.6L61,52.6Q59.44,52.6 58.81,54.03L57.38,57.23L53.29,44.28Q52.96,43.25 51.98,42.81Q50.89,42.32 50.1,42.62Q49.3,42.92 48.81,44.02L44.95,52.6Z" />
     </group>
 </vector>
