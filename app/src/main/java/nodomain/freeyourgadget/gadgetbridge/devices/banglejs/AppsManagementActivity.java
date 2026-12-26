@@ -45,6 +45,7 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.OutputStream;
 
+import nodomain.freeyourgadget.gadgetbridge.BuildConfig;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.AbstractGBActivity;
@@ -218,7 +219,7 @@ public class AppsManagementActivity extends AbstractGBActivity {
         String databasePath = this.getApplicationContext().getDir("database", Context.MODE_PRIVATE).getPath();
         settings.setDatabasePath(databasePath);
         webView.addJavascriptInterface(new WebViewInterface(this), "Android");
-        webView.setWebContentsDebuggingEnabled(true); // FIXME
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
 
         GBWebClient gbWebClient = new GBWebClient(InternetRequestType.BANGLE_APP_LOADER, mGBDevice){
             @Override
