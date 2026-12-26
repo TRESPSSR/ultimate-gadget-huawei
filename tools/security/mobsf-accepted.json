@@ -1,11 +1,11 @@
 {
   "high": {
-    "certificate: Missing Code Signing certificate": "CI scans the release build before it is signed; the release workflow signs it.",
     "code: The App uses ECB mode": "Inherited from Gadgetbridge: some watches and air conditioners pair with AES-ECB; the protocol is theirs.",
     "code: The App uses the encryption mode CBC": "Inherited from Gadgetbridge: the format of some watches' messages; the protocol is theirs.",
     "manifest: App can be installed on a vulnerable unpatched Android version": "Inherited from Gadgetbridge: it still supports old phones (minSdk 23).",
     "network: Base config is configured to trust user installed certificates": "People with a server at home install their own certificate authority.",
-    "network: Base config is insecurely configured to permit clear text traffic to all domains": "Inherited from Gadgetbridge: the apps of the Bangle.js watch may ask for http pages."
+    "network: Base config is insecurely configured to permit clear text traffic to all domains": "Inherited from Gadgetbridge: the apps of the Bangle.js watch may ask for http pages.",
+    "certificate: Application signed with debug certificate": "CI has no signing key, so this build uses the debug one; the release workflow signs with the real key."
   },
   "permission": {
     "android.permission.ACCESS_BACKGROUND_LOCATION": "Sends the position to the watch with the screen off.",
