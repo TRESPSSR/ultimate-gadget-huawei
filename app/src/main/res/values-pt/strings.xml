@@ -4896,4 +4896,5 @@
     <string name="gpx_include_navigation_straight">Incluir instruções de \'siga em frente\'</string>
     <string name="gpx_roundabout_exit">Saída %1$d</string>
     <string name="cardo_control_volume">Volume</string>
+    <string name="launcher_label">Relógio</string>
 </resources>

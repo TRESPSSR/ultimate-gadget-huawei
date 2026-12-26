@@ -592,4 +592,5 @@
     <string name="about_activity_title_main_nightly">Относно Gadgetbridge Еженощен</string>
     <string name="gadgetbridge_running_main_nightly">Еженощен GB върви</string>
     <string name="application_name_main_nopebble">Gadgetbridge (Еженощен, без Pebble доставчик)</string>
+    <string name="launcher_label">Часовник</string>
 </resources>

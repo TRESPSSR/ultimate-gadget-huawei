@@ -2,6 +2,10 @@
 
 <!-- For contributors: do not modify this file - the project maintainers will update it as needed -->
 
+#### 0.115.45
+
+* **Name in your language**: The name under the icon follows the phone's language: Reloj in Spanish, and also in the other languages of the app
+
 #### 0.115.44
 
 * **New notification icon**: The status bar shows the round watch of the new app icon, also when the watch is disconnected and for the low and full battery notices

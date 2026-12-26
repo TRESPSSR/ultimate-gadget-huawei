@@ -3720,4 +3720,5 @@
     <string name="shokz_controls_long_press_multi_function">다기능 버튼 길게 누르기</string>
     <string name="shokz_controls_simultaneous_volume_up_down">볼륨 높이기 및 낮추기 버튼 동시에 길게 누르기</string>
     <string name="track_name_required">트랙 이름은 비워 둘 수 없습니다.</string>
+    <string name="launcher_label">시계</string>
 </resources>

@@ -5424,4 +5424,5 @@
     <string name="map_theme_custom_file_title">自定义主题文件</string>
     <string name="map_theme_custom_file_summary">带渲染主题及其图标的 Zip 压缩包，在上方主题设为自定义时使用</string>
     <string name="map_theme_custom_file_invalid">非有效的 mapsforge 渲染器主题：%1$s</string>
+    <string name="launcher_label">手表</string>
 </resources>

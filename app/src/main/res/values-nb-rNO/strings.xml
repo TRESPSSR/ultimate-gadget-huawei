@@ -4209,4 +4209,5 @@
     <string name="unit_ampere">A</string>
     <string name="unit_ampere_hour">Ah</string>
     <string name="unit_kilojoule">kJ</string>
+    <string name="launcher_label">Klokke</string>
 </resources>

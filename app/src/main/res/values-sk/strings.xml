@@ -696,4 +696,5 @@
     <string name="average">Priemer: %1$s</string>
     <string name="stress_average">Priemer</string>
     <string name="averageAltitude">Priemer</string>
+    <string name="launcher_label">Hodinky</string>
 </resources>

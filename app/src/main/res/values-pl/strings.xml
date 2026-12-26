@@ -5348,4 +5348,5 @@
         <item quantity="many">%d ćwiczeń</item>
         <item quantity="other">%d ćwiczeń</item>
     </plurals>
+    <string name="launcher_label">Zegarek</string>
 </resources>

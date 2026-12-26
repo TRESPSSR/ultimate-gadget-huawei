@@ -4257,4 +4257,5 @@
     <string name="exercise_category_sledge_hammer">Кувалда</string>
     <string name="exercise_category_suspension">Амортизація</string>
     <string name="prefs_jabra_button_sounds">Звук кнопок</string>
+    <string name="launcher_label">Годинник</string>
 </resources>

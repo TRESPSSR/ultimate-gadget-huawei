@@ -19,4 +19,5 @@
     <string name="about_activity_title_main_nightly">Аб Начным Gadgetbridge</string>
     <string name="about_description_main_nightly">\"Бясхмарная\" свабодная альтэрнатыва закрытым прыкладанням ад вытворцаў гаджэтаў. \"Начныя\" зборкі Gadgetbridge. Начныя зборкі Gadgetbridge. Іх нельга ўсталяваць, калі прыкладанне Gadgetbridge ці Pebble ужо ўсталявана, з-за канфлікту правайдэра Pebble.</string>
     <string name="gadgetbridge_running_main_nightly">Nightly GB запушчаны</string>
+    <string name="launcher_label">Гадзіннік</string>
 </resources>

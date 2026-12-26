@@ -391,4 +391,5 @@
     <string name="pref_summary_notifications_and_calls_title_reject">Tắt - bỏ qua, Bật - từ chối</string>
     <string name="about_activity_title_generic">Về gadgetbridge</string>
     <string name="controlcenter_power_off_confirm_description">Bạn muốn tắt thiết bị này ?</string>
+    <string name="launcher_label">Đồng hồ</string>
 </resources>

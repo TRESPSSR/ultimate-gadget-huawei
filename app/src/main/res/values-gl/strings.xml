@@ -696,4 +696,5 @@
     <string name="first_start_permissions_request_button">Solicitar</string>
     <string name="first_start_get_started_title">Comezar</string>
     <string name="first_start_get_started_desc">Engade o teu primeiro dispositivo directamente desde esta pantalla, restablece unha copia de apoio ou comeza cunha base de datos baleira.</string>
+    <string name="launcher_label">Reloxo</string>
 </resources>
