@@ -2,6 +2,10 @@
 
 <!-- For contributors: do not modify this file - the project maintainers will update it as needed -->
 
+#### 0.115.44
+
+* **New notification icon**: The status bar shows the round watch of the new app icon, also when the watch is disconnected and for the low and full battery notices
+
 #### 0.115.43
 
 * **New app icon**: New app icon, in the style of the other apps of the suite.
