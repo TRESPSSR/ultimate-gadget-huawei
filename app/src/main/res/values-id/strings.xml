@@ -5340,4 +5340,5 @@
     <plurals name="workout_exercise_picker_filter_count">
         <item quantity="other">%d latihan</item>
     </plurals>
+    <string name="launcher_label">Jam tangan</string>
 </resources>

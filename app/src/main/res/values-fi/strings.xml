@@ -712,4 +712,5 @@
     <string name="pref_summary_notifications_ignore_work_profile">Älä lähetä ilmoituksia työprofiilin sovelluksista kellolle</string>
     <string name="pref_title_notification_times_enabled">Ilmoitusajankohdat</string>
     <string name="pref_summary_notification_times_enabled">Lähetä ilmoituksia ainoastaan tiettyjen aikojen välissä</string>
+    <string name="launcher_label">Kello</string>
 </resources>

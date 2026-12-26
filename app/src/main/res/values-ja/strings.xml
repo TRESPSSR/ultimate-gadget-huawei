@@ -2502,4 +2502,5 @@
     <string name="pref_title_stable_connection">安定接続</string>
     <string name="pref_title_notification_media_ignores_application_list">メディア通知を無視するアプリ一覧</string>
     <string name="pref_title_calendar_lookahead">先の日数</string>
+    <string name="launcher_label">ウォッチ</string>
 </resources>

@@ -4495,4 +4495,5 @@
     <string name="weather_condition_light_shower_sleet">lichte bui met natte sneeuw</string>
     <string name="permission_navigation_comaps">%1$s heeft toestemming nodig om navigatiegegevens van CoMaps te mogen lezen. Tik op \"%2$s\" om naar de app-instellingen te gaan en de permissie toe te wijzen, kom daarna hier terug en schakel de optie opnieuw in.</string>
     <string name="diving_pressure_sac_avg">Luchtgebruik aan de oppervlakte</string>
+    <string name="launcher_label">Horloge</string>
 </resources>

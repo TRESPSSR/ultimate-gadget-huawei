@@ -3953,4 +3953,5 @@
     <string name="xiaomi_vibration_section_types">Bildirim türleri</string>
     <string name="xiaomi_vibration_type_notification">Bildirimler</string>
     <string name="xiaomi_vibration_type_sms">SMS</string>
+    <string name="launcher_label">Saat</string>
 </resources>

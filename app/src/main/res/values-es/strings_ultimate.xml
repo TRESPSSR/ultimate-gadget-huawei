@@ -1002,4 +1002,5 @@
     <string name="ult_disc_perm_title">Permiso necesario</string>
     <string name="ult_disc_perm_msg">Hace falta el permiso de Bluetooth (y el de ubicación en versiones antiguas de Android) para buscar dispositivos.</string>
     <string name="ult_add_device_label">Añadir dispositivo</string>
+    <string name="launcher_label">Reloj</string>
 </resources>

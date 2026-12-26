@@ -4542,4 +4542,5 @@
     <string name="controlcenter_get_spo2_measurement">Véroxigén szint mérés indítása</string>
     <string name="appmanager_app_store">App áruház</string>
     <string name="refresh">Frissítés</string>
+    <string name="launcher_label">Óra</string>
 </resources>

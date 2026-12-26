@@ -158,4 +158,5 @@
     <string name="sonyswr12_settings_title">Sony SWR12 समायोजन</string>
     <string name="sonyswr12_settings_low_vibration">कम कंपन सक्षम</string>
     <string name="sonyswr12_settings_stamina">पर बिजली की बचत मोड</string>
+    <string name="launcher_label">घड़ी</string>
 </resources>

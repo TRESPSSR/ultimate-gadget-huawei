@@ -3766,4 +3766,5 @@
     <string name="activity_type_bike_tour">Ciclismo</string>
     <string name="activity_type_motocross">Motocross</string>
     <string name="activity_type_mountain_bike">Mountain bike</string>
+    <string name="launcher_label">Orologio</string>
 </resources>

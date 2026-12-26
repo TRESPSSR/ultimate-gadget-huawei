@@ -5053,4 +5053,5 @@
     <string name="workout_upload_status_open">Zobrazit aktivitu</string>
     <string name="pref_endurain_replace_on_track_change_title">Nahradit cvičení, když se trasa změní</string>
     <string name="pref_endurain_replace_on_track_change_summary">Změna trasy nahraného cvičení znamená smazání aktivity a její opětovné nahrání, kvůli čemuž získá novou adresu. Adresy, které jste upravili ve službě Endurain, zůstanou bez modifikace.</string>
+    <string name="launcher_label">Hodinky</string>
 </resources>

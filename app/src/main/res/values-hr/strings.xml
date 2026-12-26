@@ -1608,4 +1608,5 @@
         <item quantity="few">%d dana</item>
         <item quantity="other">%d dana</item>
     </plurals>
+    <string name="launcher_label">Sat</string>
 </resources>

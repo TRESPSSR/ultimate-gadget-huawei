@@ -4897,4 +4897,5 @@
     <string name="jabra_equalizer_band_7600">7.6 кГц</string>
     <string name="widgets_add_widget">Добавить виджет</string>
     <string name="pref_roidmi_f8_battery_temperature_title">Температура батареи</string>
+    <string name="launcher_label">Часы</string>
 </resources>

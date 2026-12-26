@@ -140,4 +140,5 @@
     <string name="appmananger_app_delete">ลบ</string>
     <string name="app_configure">ปรับแต่ง</string>
     <string name="app_move_to_top">ย้ายไปบนสุด</string>
+    <string name="launcher_label">นาฬิกา</string>
 </resources>
