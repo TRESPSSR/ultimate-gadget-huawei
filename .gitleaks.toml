@@ -1,0 +1,20 @@
+# gitleaks configuration (CI job "secrets", which reads the whole history). Every exception is a path with its reason, so a
+# real key anywhere else is still reported.
+title = "UltimateGadget"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Code of Gadgetbridge: names of settings, protocol constants and test data"
+targetRules = ["generic-api-key", "square-access-token"]
+paths = [
+  '''^app/src/''',
+]
+
+[[allowlists]]
+description = "Invented values of a test, and the public constant of the vendor protocol"
+paths = [
+  '''^mapsdl-core/src/test/kotlin/com/qtekfun/ultimategadget/mapsdl/XiaomiAuthKeyPickTest\.kt$''',
+  '''^mapdownloader/src/main/kotlin/com/qtekfun/ultimategadget/mapsdl/HuamiToken\.kt$''',
+]
