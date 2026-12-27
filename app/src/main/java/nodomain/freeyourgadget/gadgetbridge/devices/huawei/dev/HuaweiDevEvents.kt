@@ -50,6 +50,11 @@ object HuaweiDevEvents {
     const val CMD_TACTIX_PUSH_TILE = "$PREFIX.huawei.dev.CMD_TACTIX_PUSH_TILE"
     const val CMD_TACTIX_PUSH_PACK = "$PREFIX.huawei.dev.CMD_TACTIX_PUSH_PACK"
     const val CMD_TACTIX_SYNC_WPS = "$PREFIX.huawei.dev.CMD_TACTIX_SYNC_WPS"
+    const val CMD_TACTIX_APPLY_NVG = "$PREFIX.huawei.dev.CMD_TACTIX_APPLY_NVG"
+    const val CMD_TACTIX_APPLY_STEALTH = "$PREFIX.huawei.dev.CMD_TACTIX_APPLY_STEALTH"
+    const val CMD_TACTIX_PUSH_TIMER = "$PREFIX.huawei.dev.CMD_TACTIX_PUSH_TIMER"
+    const val CMD_TACTIX_PUSH_CFG = "$PREFIX.huawei.dev.CMD_TACTIX_PUSH_CFG"
+    const val CMD_TACTIX_KILL_SWITCH = "$PREFIX.huawei.dev.CMD_TACTIX_KILL_SWITCH"
 
     // Opt-in external Broadcast Intent API (watch apps <-> external Android apps / Termux / scripts)
     const val ACTION_EXT_P2P_SEND = "$PREFIX.HUAWEI_P2P_SEND"
@@ -86,6 +91,14 @@ object HuaweiDevEvents {
     const val EXTRA_TACTIX_LON = "tactix_lon"
     const val EXTRA_TACTIX_ZOOM = "tactix_zoom"
     const val EXTRA_TACTIX_NVG = "tactix_nvg"
+    const val EXTRA_TACTIX_STEALTH = "tactix_stealth"
+    const val EXTRA_TACTIX_DISCONNECT = "tactix_disconnect"
+    const val EXTRA_TACTIX_BRIGHTNESS = "tactix_brightness"
+    const val EXTRA_TACTIX_GPS_MODE = "tactix_gps_mode"
+    const val EXTRA_TACTIX_TIMER_SEC = "tactix_timer_sec"
+    const val EXTRA_TACTIX_TIMER_REPEAT = "tactix_timer_repeat"
+    const val EXTRA_TACTIX_WIPE_WATCH = "tactix_wipe_watch"
+    const val EXTRA_TACTIX_WIPE_PHONE = "tactix_wipe_phone"
 
     @JvmStatic
     fun emitInstallStatus(

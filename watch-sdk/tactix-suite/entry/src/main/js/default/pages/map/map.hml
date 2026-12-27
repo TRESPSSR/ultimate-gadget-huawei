@@ -1,17 +1,17 @@
-<div class="root" style="background-color: {{nvg ? '#120303' : '#0b120d'}};">
-    <stack class="map-box">
+<div class="root" style="background-color: {{bgColor}};">
+    <stack class="map-box" style="background-color: {{boxBg}};">
         <image if="{{hasTile}}" src="{{tileSrc}}" class="tile-img"></image>
         <canvas ref="overlay" class="overlay"></canvas>
     </stack>
-    <text class="hud" style="color: {{nvg ? '#ff5544' : '#4cff82'}};">{{hudText}}</text>
+    <text class="hud" style="color: {{fgAccent}};">{{hudText}}</text>
     <div class="bar">
-        <input type="button" value="-" class="sm" onclick="zoomOut" />
-        <input type="button" value="TILE" class="md" onclick="pullTile" />
-        <input type="button" value="+" class="sm" onclick="zoomIn" />
-        <input type="button" value="WP" class="sm" onclick="markHere" />
+        <input type="button" value="-" class="sm" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="zoomOut" />
+        <input type="button" value="TILE" class="md" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="pullTile" />
+        <input type="button" value="+" class="sm" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="zoomIn" />
+        <input type="button" value="WP" class="sm" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="markHere" />
     </div>
     <div class="bar">
-        <input type="button" value="BACK" class="md" onclick="goBack" />
-        <input type="button" value="{{nvg ? 'DAY' : 'NVG'}}" class="md" onclick="toggleNvg" />
+        <input type="button" value="BACK" class="md" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="goBack" />
+        <input type="button" value="{{nvgBtnLabel}}" class="md" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="toggleNvg" />
     </div>
 </div>

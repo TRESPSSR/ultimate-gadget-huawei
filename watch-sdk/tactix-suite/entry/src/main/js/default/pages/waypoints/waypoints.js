@@ -7,6 +7,9 @@ import sensors from '../../common/sensors.js';
 export default {
     data: {
         nvg: false,
+        nvgBright: 5,
+        stealth: false,
+        gpsMode: 'oneshot',
         wps: [],
         idx: 0,
         lat: 0,
@@ -15,14 +18,18 @@ export default {
         activeName: 'No Waypoints',
         distText: '--',
         bearingText: 'BRG --',
-        indexText: '0 / 0'
+        indexText: '0 / 0',
+        bgColor: '#000000',
+        fgMain: '#e8ffe8',
+        fgAccent: '#4cff82',
+        fgSub: '#8eb89b',
+        btnBg: '#163520',
+        btnFg: '#e8ffe8'
     },
     onInit: function () {
         var self = this;
         store.loadState(function (st) {
-            self.nvg = !!st.nvg;
-            self.lat = st.lat || 0;
-            self.lon = st.lon || 0;
+            self.loadFromState(st);
         });
         store.loadWaypoints(function (list) {
             self.wps = list;
@@ -31,10 +38,22 @@ export default {
     },
     onShow: function () {
         var self = this;
-        sensors.subscribeGps(function (d) {
-            self.lat = d.latitude || self.lat;
-            self.lon = d.longitude || self.lon;
-            self.updateHud();
+        store.loadState(function (st) {
+            self.loadFromState(st);
+            sensors.applyDisplayProfile(self.nvg, self.nvgBright);
+            if (self.gpsMode === 'cont') {
+                sensors.subscribeGps(function (d) {
+                    self.lat = d.latitude || self.lat;
+                    self.lon = d.longitude || self.lon;
+                    self.updateHud();
+                });
+            } else if (self.gpsMode === 'oneshot') {
+                sensors.getSingleGpsFix(function (d) {
+                    self.lat = d.latitude || self.lat;
+                    self.lon = d.longitude || self.lon;
+                    self.updateHud();
+                });
+            }
         });
         sensors.subscribeCompass(function (deg) {
             self.heading = deg;
@@ -44,6 +63,35 @@ export default {
     onHide: function () {
         sensors.unsubscribeGps();
         sensors.unsubscribeCompass();
+    },
+    loadFromState: function (st) {
+        if (!st) return;
+        this.nvg = !!st.nvg;
+        this.nvgBright = st.nvgBright || 5;
+        this.stealth = !!st.stealth;
+        this.gpsMode = st.gpsMode || 'oneshot';
+        if (!this.stealth) {
+            this.lat = st.lat || 0;
+            this.lon = st.lon || 0;
+        }
+        bridge.setStealth(this.stealth);
+        this.refreshTheme();
+    },
+    refreshTheme: function () {
+        this.bgColor = '#000000';
+        if (this.nvg) {
+            this.fgMain = '#ff3b30';
+            this.fgAccent = '#d93025';
+            this.fgSub = '#9e231c';
+            this.btnBg = '#1f0606';
+            this.btnFg = '#ff4f45';
+        } else {
+            this.fgMain = '#e8ffe8';
+            this.fgAccent = '#4cff82';
+            this.fgSub = '#8eb89b';
+            this.btnBg = '#163520';
+            this.btnFg = '#e8ffe8';
+        }
     },
     updateHud: function () {
         if (!this.wps || this.wps.length === 0) {
@@ -63,7 +111,7 @@ export default {
         this.activeName = wp.n || 'WP';
         this.distText = geo.formatDist(d);
         this.bearingText = b + '° ' + geo.cardinal(b) + ' · ' + turn;
-        this.indexText = (this.idx + 1) + ' / ' + this.wps.length + ' · ' + wp.la.toFixed(4) + ',' + wp.lo.toFixed(4);
+        this.indexText = (this.idx + 1) + ' / ' + this.wps.length + ' · ' + geo.toMgrs(wp.la, wp.lo, 3);
     },
     prevWp: function () { this.idx -= 1; this.updateHud(); },
     nextWp: function () { this.idx += 1; this.updateHud(); },
@@ -72,11 +120,18 @@ export default {
         var wp = { n: name, la: Number(this.lat.toFixed(6)), lo: Number(this.lon.toFixed(6)), el: 0 };
         this.wps.unshift(wp);
         this.idx = 0;
-        store.saveWaypoints(this.wps);
-        bridge.send({ t: 'tactix_wp_add', name: name, lat: wp.la, lon: wp.lo, ele: 0 });
+        if (!this.stealth) {
+            store.saveWaypoints(this.wps);
+            bridge.send({ t: 'tactix_wp_add', name: name, lat: wp.la, lon: wp.lo, ele: 0 });
+        }
+        sensors.vibrate('short');
         this.updateHud();
     },
     syncPhone: function () {
+        if (this.stealth) {
+            this.indexText = 'Stealth: offline';
+            return;
+        }
         bridge.send({ t: 'tactix_wps_req' });
         this.indexText = 'Sync requested...';
     },
@@ -84,7 +139,7 @@ export default {
         if (this.wps.length === 0) return;
         this.wps.splice(this.idx, 1);
         if (this.idx >= this.wps.length) this.idx = 0;
-        store.saveWaypoints(this.wps);
+        if (!this.stealth) store.saveWaypoints(this.wps);
         this.updateHud();
     },
     goBack: function () { router.back(); }

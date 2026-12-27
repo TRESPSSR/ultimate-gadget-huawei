@@ -1,12 +1,19 @@
 <div class="root" style="background-color: {{bgColor}};">
-    <text class="title" style="color: {{lightMode > 0 ? '#111111' : '#4cff82'}};">{{modeTitle}}</text>
-    <text class="row" style="color: {{lightMode > 0 ? '#222222' : '#d8f0df'}};">{{mgrsText}}</text>
-    <text class="row" style="color: {{lightMode > 0 ? '#222222' : '#b4cfb9'}};">{{utmText}}</text>
-    <text class="diag" style="color: {{lightMode > 0 ? '#222222' : '#7ea38a'}};">{{diagGps}}</text>
-    <text class="diag" style="color: {{lightMode > 0 ? '#222222' : '#7ea38a'}};">{{diagSensors}}</text>
-    <text class="diag" style="color: {{lightMode > 0 ? '#222222' : '#7ea38a'}};">{{diagFile}}</text>
+    <text class="title" style="color: {{fgMain}};">{{modeTitle}}</text>
+    <text class="row" if="{{showDiag}}" style="color: {{fgSub}};">{{mgrsText}}</text>
+    <text class="row" if="{{showDiag}}" style="color: {{fgSub}};">{{utmText}}</text>
+    <text class="diag" if="{{showDiag}}" style="color: {{fgSub}};">{{diagGps}}</text>
+    <text class="diag" if="{{showDiag}}" style="color: {{fgSub}};">{{diagSensors}}</text>
+    <text class="diag" if="{{showDiag}}" style="color: {{fgSub}};">{{diagFile}}</text>
+    <text class="diag" if="{{showDiag}}" style="color: {{fgMain}};">{{diagBatt}}</text>
+    <text class="drain" if="{{showTorch}}" style="color: {{fgMain}};">{{levelLabel}}</text>
+    <text class="drain-sub" if="{{showTorch}}" style="color: {{fgSub}};">{{drainText}}</text>
+    <div class="bar" if="{{showTorch}}">
+        <input type="button" value="DIM -" class="btn" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="dimDown" />
+        <input type="button" value="BRT +" class="btn" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="dimUp" />
+    </div>
     <div class="bar">
-        <input type="button" value="TORCH" class="btn" onclick="cycleTorch" />
-        <input type="button" value="BACK" class="btn" onclick="goBack" />
+        <input type="button" value="TORCH" class="btn" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="cycleTorch" />
+        <input type="button" value="BACK" class="btn" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="goBack" />
     </div>
 </div>

@@ -117,7 +117,12 @@ object HuaweiTactixRouter {
             "tactix_hello" -> {
                 val ver = json.optString("ver", "?")
                 val gps = json.optBoolean("gps", false)
-                TactixStore.setLastWatchStatus(ctx, "Connected v$ver (GPS=${if (gps) "OK" else "wait"})")
+                val batt = json.optInt("batt", -1)
+                if (batt in 0..100) TactixStore.setWatchBatteryPct(ctx, batt)
+                if (json.has("gpsMode")) TactixStore.setWatchGpsMode(ctx, json.optString("gpsMode", "oneshot"))
+                if (json.has("nvg")) TactixStore.setNightVision(ctx, json.optInt("nvg", 0) == 1)
+                val battSuffix = if (batt in 0..100) " · Batt $batt%" else ""
+                TactixStore.setLastWatchStatus(ctx, "Connected v$ver (GPS=${if (gps) "OK" else "wait"}$battSuffix)")
                 val reply = JSONObject()
                     .put("t", "tactix_ack")
                     .put("maps", TactixStore.listMaps(ctx).size)
@@ -126,8 +131,26 @@ object HuaweiTactixRouter {
                     .toString()
                 bridge.sendMessage(watchPkg, watchFp, null, null, reply.toByteArray(StandardCharsets.UTF_8), null, null)
             }
+            "tactix_status" -> {
+                val batt = json.optInt("batt", -1)
+                if (batt in 0..100) TactixStore.setWatchBatteryPct(ctx, batt)
+                if (json.has("gpsMode")) TactixStore.setWatchGpsMode(ctx, json.optString("gpsMode", "oneshot"))
+            }
+            "tactix_opsec" -> {
+                val nvg = json.optInt("nvg", 0) == 1
+                val stealth = json.optInt("stealth", 0) == 1
+                if (json.has("gpsMode")) TactixStore.setWatchGpsMode(ctx, json.optString("gpsMode", "oneshot"))
+                if (stealth) {
+                    TactixOpsecController.applyStealthMode(ctx, sp, enable = true, disconnectBle = false)
+                } else {
+                    TactixOpsecController.applyNvgBlackout(ctx, sp, enable = nvg)
+                }
+            }
+            "tactix_wiped" -> {
+                TactixStore.setLastWatchStatus(ctx, "Watch confirmed data wipe")
+            }
             "tactix_tile_req" -> {
-                if (!TactixStore.isAutoTileReply(ctx)) return
+                if (TactixStore.isStealthMode(ctx) || !TactixStore.isAutoTileReply(ctx)) return
                 val (fallbackLat, fallbackLon) = TactixStore.getLastCenter(ctx)
                 val lat = json.optDouble("lat", fallbackLat).takeIf { it.isFinite() } ?: fallbackLat
                 val lon = json.optDouble("lon", fallbackLon).takeIf { it.isFinite() } ?: fallbackLon
@@ -163,6 +186,8 @@ object HuaweiTactixRouter {
                 pushWaypoints(ctx, sp, watchPkg, watchFp)
             }
             "tactix_track_pts" -> {
+                // Stealth OPSEC guarantee: never log track points while Stealth Mode is enabled.
+                if (TactixStore.isStealthMode(ctx)) return
                 val trackId = json.optString("id", "watch_track")
                 val arr = json.optJSONArray("pts") ?: JSONArray()
                 val pts = parseCompactPoints(arr)
@@ -282,6 +307,54 @@ object HuaweiTactixRouter {
         val compact = TactixStore.buildCompactWaypointsJson(ctx)
         bridge.sendMessage(watchPkg, watchFp, null, null, compact.toByteArray(StandardCharsets.UTF_8), null, null)
         TactixStore.setLastWatchStatus(ctx, "Waypoints synced (${TactixStore.getWaypoints(ctx).size})")
+    }
+
+    fun pushWatchConfig(
+        ctx: Context,
+        sp: HuaweiSupportProvider,
+        watchPkg: String = TactixStore.getWatchBundleId(ctx),
+        watchFp: String? = null,
+    ) {
+        val bridge = sp.huaweiP2PCustomAppBridge ?: return
+        val payload = JSONObject()
+            .put("t", "tactix_cfg")
+            .put("nvg", if (TactixStore.isNightVision(ctx)) 1 else 0)
+            .put("nvgBright", TactixStore.getWatchNvgBrightness(ctx))
+            .put("stealth", if (TactixStore.isStealthMode(ctx)) 1 else 0)
+            .put("sensorsOff", if (TactixStore.isWatchSensorsKilled(ctx)) 1 else 0)
+            .put("gpsMode", TactixStore.getWatchGpsMode(ctx))
+            .toString()
+        bridge.sendMessage(watchPkg, watchFp, null, null, payload.toByteArray(StandardCharsets.UTF_8), null, null)
+    }
+
+    fun pushWatchTimer(
+        ctx: Context,
+        sp: HuaweiSupportProvider,
+        durationSec: Int,
+        repeat: Boolean,
+        watchPkg: String = TactixStore.getWatchBundleId(ctx),
+        watchFp: String? = null,
+    ) {
+        val bridge = sp.huaweiP2PCustomAppBridge ?: return
+        val safeSec = durationSec.coerceIn(60, 86400)
+        val payload = JSONObject()
+            .put("t", "tactix_timer_set")
+            .put("sec", safeSec)
+            .put("repeat", repeat)
+            .toString()
+        bridge.sendMessage(watchPkg, watchFp, null, null, payload.toByteArray(StandardCharsets.UTF_8), null, null)
+        TactixStore.setLastWatchStatus(ctx, "Pushed ${safeSec / 60}m timer${if (repeat) " (repeat)" else ""}")
+    }
+
+    fun sendWatchKillSwitch(
+        ctx: Context,
+        sp: HuaweiSupportProvider,
+        watchPkg: String = TactixStore.getWatchBundleId(ctx),
+        watchFp: String? = null,
+    ) {
+        val bridge = sp.huaweiP2PCustomAppBridge ?: return
+        val payload = JSONObject().put("t", "tactix_kill_switch").toString()
+        bridge.sendMessage(watchPkg, watchFp, null, null, payload.toByteArray(StandardCharsets.UTF_8), null, null)
     }
 
     private fun parseCompactPoints(arr: JSONArray): List<TactixPoint> = buildList {

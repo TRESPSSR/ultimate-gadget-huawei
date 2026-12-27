@@ -1,12 +1,20 @@
-<div class="root" style="background-color: {{nvg ? '#120303' : '#0b120d'}};">
-    <text class="label">HEADING</text>
-    <text class="heading" style="color: {{nvg ? '#ff5544' : '#4cff82'}};">{{headingText}}</text>
-    <text class="cardinal">{{cardinalText}}</text>
-    <text class="row">{{baroText}}</text>
-    <text class="row">{{sunText}}</text>
-    <text class="row">{{dawnText}}</text>
-    <text class="row">{{moonText}}</text>
+<div class="root" style="background-color: {{bgColor}};">
+    <text class="heading" style="color: {{fgAccent}};">{{headingText}}</text>
+    <text class="mils" style="color: {{fgMain}};">{{milsText}}</text>
+    <text class="row" style="color: {{fgSub}};">{{baroText}}</text>
     <div class="bar">
-        <input type="button" value="BACK" class="btn" onclick="goBack" />
+        <input type="button" value="-QNH" class="sm" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="qnhDown" />
+        <input type="button" value="+QNH" class="sm" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="qnhUp" />
+        <input type="button" value="CAL" class="sm" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="calQnhFromGps" />
     </div>
+    <text class="dr" style="color: {{fgMain}};">{{drText}}</text>
+    <div class="bar">
+        <input type="button" value="LOCK" class="sm" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="lockDr" />
+        <input type="button" value="+50m" class="sm" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="drPlus50" />
+        <input type="button" value="+200" class="sm" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="drPlus200" />
+        <input type="button" value="WP" class="xs" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="markDrWp" />
+    </div>
+    <text class="cel" style="color: {{fgSub}};">{{sunText}}</text>
+    <text class="cel" style="color: {{fgSub}};">{{moonText}}</text>
+    <input type="button" value="BACK" class="btn-back" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="goBack" />
 </div>

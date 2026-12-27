@@ -1,0 +1,21 @@
+<div class="root" style="background-color: {{bgColor}};">
+    <text class="header" style="color: {{fgAccent}};">{{battHeader}}</text>
+    <text class="est" style="color: {{fgMain}};">{{estDetail}}</text>
+    <text class="obs" if="{{obsDetail}}" style="color: {{fgSub}};">{{obsDetail}}</text>
+    <div class="row">
+        <input type="button" value="{{nvgLabel}}" class="btn-wide" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="toggleNvg" />
+        <input type="button" value="-" class="btn-sm" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="brightDown" />
+        <text class="lvl" style="color: {{fgMain}};">{{brightLabel}}</text>
+        <input type="button" value="+" class="btn-sm" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="brightUp" />
+    </div>
+    <div class="row">
+        <input type="button" value="{{stealthLabel}}" class="btn-half" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="toggleStealth" />
+        <input type="button" value="{{gpsLabel}}" class="btn-half" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="cycleGps" />
+    </div>
+    <text class="note" style="color: {{fgSub}};">{{noteText}}</text>
+    <div class="row">
+        <input type="button" value="{{killBtnLabel}}" class="btn-kill" style="background-color: {{killBg}}; color: {{killFg}};" onclick="tapKillSwitch" />
+        <input if="{{killArmed}}" type="button" value="CANCEL" class="btn-sm-wide" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="cancelKill" />
+    </div>
+    <input type="button" value="BACK" class="btn-back" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="goBack" />
+</div>

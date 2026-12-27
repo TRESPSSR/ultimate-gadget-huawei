@@ -1,25 +1,29 @@
-<div class="root" style="background-color: {{nvg ? '#120303' : '#0b120d'}};">
+<div class="root" style="background-color: {{bgColor}};">
     <div class="row-top">
-        <text class="clock" style="color: {{nvg ? '#ff4a3a' : '#e8ffe8'}};">{{localTime}}</text>
-        <text class="zulu" style="color: {{nvg ? '#c03024' : '#73c68a'}};">{{zuluTime}}Z</text>
+        <text class="clock" style="color: {{fgMain}};">{{localTime}}</text>
+        <text class="zulu" style="color: {{fgSub}};">{{zuluTime}}Z</text>
     </div>
-    <text class="mgrs" style="color: {{nvg ? '#ff5544' : '#4cff82'}};">{{mgrsText}}</text>
-    <text class="coord" style="color: {{nvg ? '#b53a30' : '#9cb8a4'}};">{{coordText}}</text>
+    <text class="mgrs" style="color: {{fgAccent}};">{{mgrsText}}</text>
+    <text class="coord" style="color: {{fgSub}};">{{coordText}}</text>
     <div class="pills">
-        <text class="pill" style="color: {{gpsOk ? (nvg ? '#ff5544' : '#4cff82') : '#ffaa33'}};">{{gpsLabel}}</text>
-        <text class="pill" style="color: {{p2pOk ? (nvg ? '#ff5544' : '#4cff82') : '#9cb8a4'}};">{{p2pLabel}}</text>
+        <text class="pill" style="color: {{fgGps}};">{{gpsLabel}}</text>
+        <text class="pill" style="color: {{fgLink}};">{{p2pLabel}}</text>
+        <text class="pill" style="color: {{fgSub}};">{{battText}}</text>
     </div>
     <div class="btn-row">
-        <input type="button" value="MAP" class="btn-main" onclick="openMap" />
-        <input type="button" value="MARK WP" class="btn-warn" onclick="markWaypoint" />
+        <input type="button" value="MAP" class="btn" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="openMap" />
+        <input type="button" value="WAYPTS" class="btn" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="openWaypoints" />
+        <input type="button" value="MARK" class="btn" style="background-color: {{btnWarnBg}}; color: {{btnWarnFg}};" onclick="markWaypoint" />
     </div>
     <div class="btn-row">
-        <input type="button" value="WAYPTS" class="btn-sub" onclick="openWaypoints" />
-        <input type="button" value="COMPASS" class="btn-sub" onclick="openCompass" />
+        <input type="button" value="ABC/DR" class="btn" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="openCompass" />
+        <input type="button" value="TIMERS" class="btn" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="openTimers" />
+        <input type="button" value="TORCH" class="btn" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="openTools" />
     </div>
     <div class="btn-row">
-        <input type="button" value="{{nvg ? 'NVG ON' : 'NVG OFF'}}" class="btn-sub" onclick="toggleNvg" />
-        <input type="button" value="TOOLS" class="btn-sub" onclick="openTools" />
+        <input type="button" value="{{nvgBtnLabel}}" class="btn" style="background-color: {{btnAlertBg}}; color: {{btnAlertFg}};" onclick="toggleNvg" />
+        <input type="button" value="{{stlthBtnLabel}}" class="btn" style="background-color: {{btnAlertBg}}; color: {{btnAlertFg}};" onclick="toggleStealth" />
+        <input type="button" value="OPSEC" class="btn" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="openOpsec" />
     </div>
-    <text class="status">{{status}}</text>
+    <text class="status" style="color: {{fgSub}};">{{status}}</text>
 </div>

@@ -4,14 +4,25 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 20px;
+    padding: 16px;
+    background-color: #000000;
 }
-.label { font-size: 18px; color: #7ea38a; }
-.heading { font-size: 64px; }
-.cardinal { font-size: 28px; color: #e8ffe8; margin-bottom: 10px; }
-.row { font-size: 21px; color: #b9d4c2; margin-top: 4px; }
-.bar { margin-top: 14px; }
-.btn {
-    width: 140px; height: 48px; border-radius: 24px;
-    background-color: #1f5c34; color: #e8ffe8; font-size: 20px;
+.heading { font-size: 52px; }
+.mils { font-size: 20px; margin-bottom: 4px; }
+.row { font-size: 16px; margin-top: 2px; }
+.dr { font-size: 16px; margin-top: 10px; text-align: center; }
+.cel { font-size: 15px; margin-top: 4px; }
+.bar {
+    flex-direction: row;
+    justify-content: center;
+    margin-top: 8px;
+}
+.sm {
+    width: 78px; height: 42px; border-radius: 21px; font-size: 15px; margin-left: 3px; margin-right: 3px;
+}
+.xs {
+    width: 58px; height: 42px; border-radius: 21px; font-size: 15px; margin-left: 3px; margin-right: 3px;
+}
+.btn-back {
+    width: 120px; height: 42px; border-radius: 21px; font-size: 16px; margin-top: 8px;
 }

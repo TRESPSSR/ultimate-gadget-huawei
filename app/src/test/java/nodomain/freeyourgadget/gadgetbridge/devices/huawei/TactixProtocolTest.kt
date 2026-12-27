@@ -29,6 +29,12 @@ class TactixProtocolTest {
         assertTrue(HuaweiTactixRouter.isTactixCommand(JSONObject("""{"t":"tactix_hello"}""")))
         assertTrue(HuaweiTactixRouter.isTactixCommand(JSONObject("""{"t":"tactix_tile_req","lat":45.0,"lon":6.0}""")))
         assertTrue(HuaweiTactixRouter.isTactixCommand(JSONObject("""{"t":"tactix_wp_add","name":"Camp"}""")))
+        assertTrue(HuaweiTactixRouter.isTactixCommand(JSONObject("""{"t":"tactix_cfg","nvg":1,"stealth":1,"gpsMode":"off"}""")))
+        assertTrue(HuaweiTactixRouter.isTactixCommand(JSONObject("""{"t":"tactix_timer_set","sec":1800,"repeat":true}""")))
+        assertTrue(HuaweiTactixRouter.isTactixCommand(JSONObject("""{"t":"tactix_kill_switch"}""")))
+        assertTrue(HuaweiTactixRouter.isTactixCommand(JSONObject("""{"t":"tactix_opsec","nvg":1}""")))
+        assertTrue(HuaweiTactixRouter.isTactixCommand(JSONObject("""{"t":"tactix_status","batt":82}""")))
+        assertTrue(HuaweiTactixRouter.isTactixCommand(JSONObject("""{"t":"tactix_wiped"}""")))
         assertFalse(HuaweiTactixRouter.isTactixCommand(JSONObject("""{"t":"hello"}""")))
         assertFalse(HuaweiTactixRouter.isTactixCommand(JSONObject("""{"cmd":"ping"}""")))
     }

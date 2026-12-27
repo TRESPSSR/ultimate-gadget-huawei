@@ -266,6 +266,26 @@ object TactixGeoMath {
         if (meters >= 1000.0) String.format(Locale.US, "%.2f km", meters / 1000.0)
         else String.format(Locale.US, "%.0f m", abs(meters))
 
+    /** Projects a coordinate from ([lat], [lon]) along [bearingDeg] by [distanceMeters] (spherical Earth). */
+    fun projectPoint(lat: Double, lon: Double, bearingDeg: Double, distanceMeters: Double): Pair<Double, Double> {
+        val delta = distanceMeters / EARTH_RADIUS_M
+        val theta = Math.toRadians(bearingDeg)
+        val phi1 = Math.toRadians(lat)
+        val lam1 = Math.toRadians(lon)
+        val sinPhi2 = (sin(phi1) * cos(delta) + cos(phi1) * sin(delta) * cos(theta)).coerceIn(-1.0, 1.0)
+        val phi2 = kotlin.math.asin(sinPhi2)
+        val y = sin(theta) * sin(delta) * cos(phi1)
+        val x = cos(delta) - sin(phi1) * sinPhi2
+        val lam2 = lam1 + atan2(y, x)
+        return Math.toDegrees(phi2) to wrapLon(Math.toDegrees(lam2))
+    }
+
+    /** Converts degrees (0..360) to NATO 6400 mils. */
+    fun degToMils(deg: Double): Int {
+        val norm = ((deg % 360.0) + 360.0) % 360.0
+        return Math.round(norm * 6400.0 / 360.0).toInt() % 6400
+    }
+
     data class ParsedGeoFile(
         val waypoints: List<TactixWaypoint>,
         val tracks: List<TactixTrack>,

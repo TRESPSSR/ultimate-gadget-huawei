@@ -1,0 +1,20 @@
+<div class="root" style="background-color: {{bgColor}};">
+    <text class="title" style="color: {{fgSub}};">{{shiftText}}</text>
+    <text class="clock" style="color: {{fgAccent}};">{{timeText}}</text>
+    <div class="row">
+        <input type="button" value="5m" class="preset" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="preset5m" />
+        <input type="button" value="15m" class="preset" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="preset15m" />
+        <input type="button" value="30m" class="preset" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="preset30m" />
+        <input type="button" value="1h" class="preset" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="preset1h" />
+        <input type="button" value="2h" class="preset" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="preset2h" />
+    </div>
+    <div class="row">
+        <input type="button" value="{{startBtnLabel}}" class="btn" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="toggleRun" />
+        <input type="button" value="RESET" class="btn" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="resetTimer" />
+    </div>
+    <div class="row">
+        <input type="button" value="{{repeatBtnLabel}}" class="btn-wide" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="toggleRepeat" />
+        <input type="button" value="TEST VIB" class="btn" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="testVib" />
+    </div>
+    <input type="button" value="BACK" class="btn-back" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="goBack" />
+</div>

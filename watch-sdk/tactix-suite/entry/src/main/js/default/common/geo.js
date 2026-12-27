@@ -178,11 +178,36 @@ function latLonToMercator(lat, lon, zoom) {
     return { x: x, y: y };
 }
 
+function projectPoint(lat, lon, brgDeg, distM) {
+    var delta = distM / EARTH_R;
+    var theta = brgDeg * DEG2RAD;
+    var phi1 = lat * DEG2RAD;
+    var lam1 = lon * DEG2RAD;
+    var sinP2 = Math.sin(phi1) * Math.cos(delta) + Math.cos(phi1) * Math.sin(delta) * Math.cos(theta);
+    if (sinP2 > 1) sinP2 = 1;
+    if (sinP2 < -1) sinP2 = -1;
+    var phi2 = Math.asin(sinP2);
+    var y = Math.sin(theta) * Math.sin(delta) * Math.cos(phi1);
+    var x = Math.cos(delta) - Math.sin(phi1) * sinP2;
+    var lam2 = lam1 + Math.atan2(y, x);
+    return {
+        lat: phi2 * RAD2DEG,
+        lon: wrapLon(lam2 * RAD2DEG)
+    };
+}
+
+function degToMils(deg) {
+    var norm = ((deg % 360) + 360) % 360;
+    return Math.round(norm * 6400 / 360) % 6400;
+}
+
 export default {
     toUtm: toUtm,
     toMgrs: toMgrs,
     distanceMeters: distanceMeters,
     bearingDeg: bearingDeg,
+    projectPoint: projectPoint,
+    degToMils: degToMils,
     cardinal: cardinal,
     formatDist: formatDist,
     sunMoonInfo: sunMoonInfo,

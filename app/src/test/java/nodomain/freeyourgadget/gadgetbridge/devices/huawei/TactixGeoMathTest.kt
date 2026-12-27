@@ -69,4 +69,23 @@ class TactixGeoMathTest {
         assertTrue(xml.contains("<trkpt lat=\"45.1000000\" lon=\"6.7000000\">"))
         assertTrue(xml.contains("<name>Ridge Loop</name>"))
     }
+
+    @Test
+    fun projectPointAndMilsConversionWorkForDeadReckoning() {
+        val (lat2, lon2) = TactixGeoMath.projectPoint(49.0, 32.0, 0.0, 1000.0)
+        val dist = TactixGeoMath.distanceMeters(49.0, 32.0, lat2, lon2)
+        val brg = TactixGeoMath.bearingDegrees(49.0, 32.0, lat2, lon2)
+        assertEquals(1000.0, dist, 2.0)
+        assertEquals(0.0, brg, 0.5)
+
+        val (latE, lonE) = TactixGeoMath.projectPoint(49.0, 32.0, 90.0, 200.0)
+        assertEquals(200.0, TactixGeoMath.distanceMeters(49.0, 32.0, latE, lonE), 1.0)
+        assertEquals(90.0, TactixGeoMath.bearingDegrees(49.0, 32.0, latE, lonE), 0.5)
+
+        assertEquals(0, TactixGeoMath.degToMils(0.0))
+        assertEquals(1600, TactixGeoMath.degToMils(90.0))
+        assertEquals(3200, TactixGeoMath.degToMils(180.0))
+        assertEquals(4800, TactixGeoMath.degToMils(270.0))
+        assertEquals(0, TactixGeoMath.degToMils(360.0))
+    }
 }

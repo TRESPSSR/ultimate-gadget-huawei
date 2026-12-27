@@ -44,6 +44,12 @@ object TactixStore {
     private const val KEY_LAST_LAT = "last_lat"
     private const val KEY_LAST_LON = "last_lon"
     private const val KEY_LAST_WATCH_STATUS = "last_watch_status"
+    private const val KEY_STEALTH = "stealth_mode"
+    private const val KEY_SENSORS_KILLED = "watch_sensors_killed"
+    private const val KEY_GPS_MODE = "watch_gps_mode"
+    private const val KEY_NVG_BRIGHTNESS = "watch_nvg_brightness"
+    private const val KEY_WATCH_BATTERY_PCT = "watch_battery_pct"
+    private const val KEY_NORMAL_PREFS_SNAPSHOT = "normal_prefs_snapshot"
 
     private fun rootDir(ctx: Context): File = File(ctx.filesDir, "tactix").apply { mkdirs() }
     fun mapsDir(ctx: Context): File = File(rootDir(ctx), "maps").apply { mkdirs() }
@@ -92,6 +98,71 @@ object TactixStore {
 
     fun setAutoTileReply(ctx: Context, enabled: Boolean) {
         prefs(ctx).edit().putBoolean(KEY_AUTO_REPLY, enabled).apply()
+    }
+
+    fun isStealthMode(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_STEALTH, false)
+
+    fun setStealthMode(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_STEALTH, enabled).apply()
+        notifyUpdated(ctx)
+    }
+
+    fun isWatchSensorsKilled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_SENSORS_KILLED, false)
+
+    fun setWatchSensorsKilled(ctx: Context, killed: Boolean) {
+        prefs(ctx).edit().putBoolean(KEY_SENSORS_KILLED, killed).apply()
+        notifyUpdated(ctx)
+    }
+
+    fun getWatchGpsMode(ctx: Context): String = prefs(ctx).getString(KEY_GPS_MODE, "oneshot") ?: "oneshot"
+
+    fun setWatchGpsMode(ctx: Context, mode: String) {
+        val norm = WatchGpsMode.fromWire(mode).wireValue
+        prefs(ctx).edit().putString(KEY_GPS_MODE, norm).apply()
+        notifyUpdated(ctx)
+    }
+
+    fun getWatchNvgBrightness(ctx: Context): Int = prefs(ctx).getInt(KEY_NVG_BRIGHTNESS, 5).coerceIn(1, 20)
+
+    fun setWatchNvgBrightness(ctx: Context, value: Int) {
+        prefs(ctx).edit().putInt(KEY_NVG_BRIGHTNESS, value.coerceIn(1, 20)).apply()
+    }
+
+    fun getWatchBatteryPct(ctx: Context): Int = prefs(ctx).getInt(KEY_WATCH_BATTERY_PCT, -1)
+
+    fun setWatchBatteryPct(ctx: Context, pct: Int) {
+        prefs(ctx).edit().putInt(KEY_WATCH_BATTERY_PCT, pct.coerceIn(-1, 100)).apply()
+        notifyUpdated(ctx)
+    }
+
+    fun getNormalPrefsSnapshotJson(ctx: Context): String? = prefs(ctx).getString(KEY_NORMAL_PREFS_SNAPSHOT, null)
+
+    fun setNormalPrefsSnapshotJson(ctx: Context, json: String?) {
+        prefs(ctx).edit().putString(KEY_NORMAL_PREFS_SNAPSHOT, json).apply()
+    }
+
+    /** Emergency Kill Switch: wipes all local tactical maps, tracks, exports, waypoints, and cached coords. */
+    @Synchronized
+    fun wipeAllTacticalData(ctx: Context): Int {
+        var count = 0
+        listOf(mapsDir(ctx), tracksDir(ctx), exportsDir(ctx)).forEach { dir ->
+            dir.listFiles()?.forEach { f ->
+                if (f.isFile && f.delete()) count++
+            }
+        }
+        val wpFile = waypointsFile(ctx)
+        if (wpFile.isFile) {
+            wpFile.writeText("[]", StandardCharsets.UTF_8)
+            if (wpFile.delete()) count++
+        }
+        prefs(ctx).edit()
+            .putLong(KEY_LAST_LAT, java.lang.Double.doubleToRawLongBits(0.0))
+            .putLong(KEY_LAST_LON, java.lang.Double.doubleToRawLongBits(0.0))
+            .remove(KEY_ACTIVE_MAP)
+            .putString(KEY_LAST_WATCH_STATUS, "Tactical data wiped")
+            .apply()
+        notifyUpdated(ctx)
+        return count
     }
 
     fun getLastCenter(ctx: Context): Pair<Double, Double> {

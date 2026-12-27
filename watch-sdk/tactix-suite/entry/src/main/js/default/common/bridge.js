@@ -21,6 +21,7 @@ var api = null;
 var ready = false;
 var starting = false;
 var failed = false;
+var stealth = false;
 var msgListener = null;
 var fileListener = null;
 var queue = [];
@@ -64,6 +65,9 @@ function receive(data) {
         parsed = JSON.parse(raw);
     } catch (e) {
         parsed = null;
+    }
+    if (stealth && (!parsed || parsed.t !== 'tactix_kill_switch')) {
+        return;
     }
     msgListener(parsed, raw);
 }
@@ -115,6 +119,12 @@ function configure(opts) {
 
 function start(report) {
     report = report || noop;
+    if (stealth) {
+        ready = false;
+        starting = false;
+        report('stealth');
+        return;
+    }
     if (ready) {
         report('');
         return;
@@ -184,7 +194,28 @@ function start(report) {
     });
 }
 
+function setStealth(on) {
+    stealth = !!on;
+    if (stealth) {
+        ready = false;
+        starting = false;
+        var pending = queue;
+        queue = [];
+        for (var i = 0; i < pending.length; i++) {
+            if (pending[i].done) pending[i].done(false, 'stealth');
+        }
+    }
+}
+
+function isStealth() {
+    return stealth;
+}
+
 function send(message, done) {
+    if (stealth) {
+        if (done) done(false, 'stealth');
+        return;
+    }
     if (ready) {
         deliver({ message: message, done: done });
     } else if (failed) {
@@ -195,13 +226,15 @@ function send(message, done) {
 }
 
 function isReady() {
-    return ready;
+    return ready && !stealth;
 }
 
 export default {
     configure: configure,
     start: start,
     isReady: isReady,
+    setStealth: setStealth,
+    isStealth: isStealth,
     listen: function (fn) { msgListener = fn; },
     listenFile: function (fn) { fileListener = fn; },
     send: send,

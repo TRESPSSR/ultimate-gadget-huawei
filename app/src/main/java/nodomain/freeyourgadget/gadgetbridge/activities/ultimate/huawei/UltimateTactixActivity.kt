@@ -40,7 +40,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -58,9 +57,12 @@ import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -108,14 +110,18 @@ import nodomain.freeyourgadget.gadgetbridge.activities.ultimate.theme.UltimateTh
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiDeviceStateManager
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.dev.HuaweiDevEvents
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.tactix.AlpineQuestLauncher
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.tactix.TactixBatteryEstimator
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.tactix.TactixGeoMath
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.tactix.TactixMapTileRenderer
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.tactix.TactixOpsecController
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.tactix.TactixStore
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.tactix.TactixTileSourceFactory
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.tactix.TactixTrack
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.tactix.TactixWaypoint
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.tactix.WatchGpsMode
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import java.io.File
+import java.util.Calendar
 import java.util.Locale
 
 class UltimateTactixActivity : AppCompatActivity() {
@@ -173,8 +179,11 @@ private fun TactixHubScreen(device: GBDevice, onBack: () -> Unit) {
     var latText by remember { mutableStateOf(String.format(Locale.US, "%.5f", initLat)) }
     var lonText by remember { mutableStateOf(String.format(Locale.US, "%.5f", initLon)) }
     var zoom by remember { mutableIntStateOf(TactixStore.getDefaultZoom(context)) }
-    var nvg by remember { mutableStateOf(TactixStore.isNightVision(context)) }
-    var autoReply by remember { mutableStateOf(TactixStore.isAutoTileReply(context)) }
+    var nvg by remember(refreshTick) { mutableStateOf(TactixStore.isNightVision(context)) }
+    var stealth by remember(refreshTick) { mutableStateOf(TactixStore.isStealthMode(context)) }
+    var nvgBright by remember(refreshTick) { mutableIntStateOf(TactixStore.getWatchNvgBrightness(context)) }
+    var gpsMode by remember(refreshTick) { mutableStateOf(WatchGpsMode.fromWire(TactixStore.getWatchGpsMode(context))) }
+    var autoReply by remember(refreshTick) { mutableStateOf(TactixStore.isAutoTileReply(context)) }
     var previewBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     var previewInfo by remember { mutableStateOf("") }
 
@@ -236,6 +245,7 @@ private fun TactixHubScreen(device: GBDevice, onBack: () -> Unit) {
     }
 
     val tabs = listOf(
+        stringResource(R.string.ult_tactix_tab_opsec),
         stringResource(R.string.ult_tactix_tab_map),
         stringResource(R.string.ult_tactix_tab_alpine),
         stringResource(R.string.ult_tactix_tab_link),
@@ -276,7 +286,122 @@ private fun TactixHubScreen(device: GBDevice, onBack: () -> Unit) {
                 }
             }
             when (selectedTab) {
-                0 -> MapSyncTab(
+                0 -> OpsecPowerTab(
+                    device = device,
+                    nvg = nvg,
+                    stealth = stealth,
+                    nvgBright = nvgBright,
+                    gpsMode = gpsMode,
+                    statusText = statusText,
+                    refreshTick = refreshTick,
+                    onBrightChange = { lvl ->
+                        nvgBright = lvl
+                        TactixStore.setWatchNvgBrightness(context, lvl)
+                        if (device.isInitialized && nvg) {
+                            LocalBroadcastManager.getInstance(context).sendBroadcast(
+                                Intent(HuaweiDevEvents.CMD_TACTIX_PUSH_CFG).apply {
+                                    putExtra(HuaweiDevEvents.EXTRA_DEVICE_ADDRESS, device.address)
+                                },
+                            )
+                        }
+                    },
+                    onToggleNvg = { enable ->
+                        nvg = enable
+                        TactixStore.setNightVision(context, enable)
+                        if (device.isInitialized) {
+                            LocalBroadcastManager.getInstance(context).sendBroadcast(
+                                Intent(HuaweiDevEvents.CMD_TACTIX_APPLY_NVG).apply {
+                                    putExtra(HuaweiDevEvents.EXTRA_DEVICE_ADDRESS, device.address)
+                                    putExtra(HuaweiDevEvents.EXTRA_TACTIX_NVG, enable)
+                                    putExtra(HuaweiDevEvents.EXTRA_TACTIX_BRIGHTNESS, nvgBright)
+                                },
+                            )
+                            Toast.makeText(context, if (enable) "NVG blackout sent (LEDs/Lift off)" else "NVG blackout OFF", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "Saved NVG preference (watch offline)", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onToggleStealth = { enable, disconnectBle ->
+                        stealth = enable
+                        TactixStore.setStealthMode(context, enable)
+                        if (device.isInitialized) {
+                            LocalBroadcastManager.getInstance(context).sendBroadcast(
+                                Intent(HuaweiDevEvents.CMD_TACTIX_APPLY_STEALTH).apply {
+                                    putExtra(HuaweiDevEvents.EXTRA_DEVICE_ADDRESS, device.address)
+                                    putExtra(HuaweiDevEvents.EXTRA_TACTIX_STEALTH, enable)
+                                    putExtra(HuaweiDevEvents.EXTRA_TACTIX_DISCONNECT, disconnectBle)
+                                },
+                            )
+                            Toast.makeText(
+                                context,
+                                if (enable) "Stealth ON (toggle BT off in watch QS for full RF cut)" else "Stealth OFF",
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        } else {
+                            Toast.makeText(context, "Saved Stealth state (watch offline)", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onGpsModeSelect = { mode ->
+                        gpsMode = mode
+                        TactixStore.setWatchGpsMode(context, mode.wireValue)
+                        if (device.isInitialized) {
+                            LocalBroadcastManager.getInstance(context).sendBroadcast(
+                                Intent(HuaweiDevEvents.CMD_TACTIX_PUSH_CFG).apply {
+                                    putExtra(HuaweiDevEvents.EXTRA_DEVICE_ADDRESS, device.address)
+                                    putExtra(HuaweiDevEvents.EXTRA_TACTIX_GPS_MODE, mode.wireValue)
+                                },
+                            )
+                        }
+                        refreshTick++
+                    },
+                    onScheduleAlarmOffset = { minutes ->
+                        val cal = Calendar.getInstance().apply { add(Calendar.MINUTE, minutes) }
+                        val res = TactixOpsecController.scheduleSilentWatchAlarm(
+                            context,
+                            device,
+                            cal.get(Calendar.HOUR_OF_DAY),
+                            cal.get(Calendar.MINUTE),
+                            "TACTIX +${minutes}m",
+                        )
+                        res.onSuccess { msg -> Toast.makeText(context, msg, Toast.LENGTH_SHORT).show() }
+                            .onFailure { e -> Toast.makeText(context, "Alarm failed: ${e.message}", Toast.LENGTH_LONG).show() }
+                        refreshTick++
+                    },
+                    onPushSentryTimer = { sec, repeat ->
+                        if (device.isInitialized) {
+                            LocalBroadcastManager.getInstance(context).sendBroadcast(
+                                Intent(HuaweiDevEvents.CMD_TACTIX_PUSH_TIMER).apply {
+                                    putExtra(HuaweiDevEvents.EXTRA_DEVICE_ADDRESS, device.address)
+                                    putExtra(HuaweiDevEvents.EXTRA_TACTIX_TIMER_SEC, sec)
+                                    putExtra(HuaweiDevEvents.EXTRA_TACTIX_TIMER_REPEAT, repeat)
+                                },
+                            )
+                            Toast.makeText(context, "Sent ${sec / 60}m silent sentry timer", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "Watch not connected", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onKillSwitch = { wipeWatch, wipePhone ->
+                        if (wipePhone) {
+                            val deleted = TactixStore.wipeAllTacticalData(context)
+                            latText = "0.00000"
+                            lonText = "0.00000"
+                            Toast.makeText(context, "Phone tactical data wiped ($deleted files)", Toast.LENGTH_SHORT).show()
+                        }
+                        if (wipeWatch && device.isInitialized) {
+                            LocalBroadcastManager.getInstance(context).sendBroadcast(
+                                Intent(HuaweiDevEvents.CMD_TACTIX_KILL_SWITCH).apply {
+                                    putExtra(HuaweiDevEvents.EXTRA_DEVICE_ADDRESS, device.address)
+                                    putExtra(HuaweiDevEvents.EXTRA_TACTIX_WIPE_WATCH, true)
+                                    putExtra(HuaweiDevEvents.EXTRA_TACTIX_WIPE_PHONE, false)
+                                },
+                            )
+                            Toast.makeText(context, "Kill switch sent to watch", Toast.LENGTH_SHORT).show()
+                        }
+                        refreshTick++
+                    },
+                )
+                1 -> MapSyncTab(
                     device = device,
                     maps = maps,
                     activeMap = activeMap,
@@ -336,7 +461,7 @@ private fun TactixHubScreen(device: GBDevice, onBack: () -> Unit) {
                         Toast.makeText(context, "Sending 3×3 offline pack…", Toast.LENGTH_SHORT).show()
                     },
                 )
-                1 -> AlpineQuestTab(
+                2 -> AlpineQuestTab(
                     device = device,
                     waypoints = waypoints,
                     tracks = tracks,
@@ -346,7 +471,7 @@ private fun TactixHubScreen(device: GBDevice, onBack: () -> Unit) {
                     onCenterMap = { lat, lon ->
                         latText = String.format(Locale.US, "%.5f", lat)
                         lonText = String.format(Locale.US, "%.5f", lon)
-                        selectedTab = 0
+                        selectedTab = 1
                     },
                     onSyncWaypoints = {
                         LocalBroadcastManager.getInstance(context).sendBroadcast(
@@ -360,6 +485,215 @@ private fun TactixHubScreen(device: GBDevice, onBack: () -> Unit) {
                 else -> WatchLinkTab(device = device, statusText = statusText)
             }
         }
+    }
+}
+
+@Composable
+private fun OpsecPowerTab(
+    device: GBDevice,
+    nvg: Boolean,
+    stealth: Boolean,
+    nvgBright: Int,
+    gpsMode: WatchGpsMode,
+    statusText: String,
+    refreshTick: Int,
+    onBrightChange: (Int) -> Unit,
+    onToggleNvg: (Boolean) -> Unit,
+    onToggleStealth: (Boolean, Boolean) -> Unit,
+    onGpsModeSelect: (WatchGpsMode) -> Unit,
+    onScheduleAlarmOffset: (Int) -> Unit,
+    onPushSentryTimer: (Int, Boolean) -> Unit,
+    onKillSwitch: (Boolean, Boolean) -> Unit,
+) {
+    val context = LocalContext.current
+    val palette = LocalUltimatePalette.current
+    var disconnectBle by remember { mutableStateOf(true) }
+    var repeatSentry by remember { mutableStateOf(true) }
+    var showKillDialog by remember { mutableStateOf(false) }
+
+    val deviceBatt = runCatching { device.getBatteryLevel(0) }.getOrDefault(-1)
+    val storedBatt = remember(refreshTick) { TactixStore.getWatchBatteryPct(context) }
+    val battPct = when {
+        deviceBatt in 0..100 -> deviceBatt
+        storedBatt in 0..100 -> storedBatt
+        else -> 100
+    }
+    val battIsEstimated = deviceBatt !in 0..100 && storedBatt !in 0..100
+    val liveProfile = remember(refreshTick, nvg, stealth, gpsMode) {
+        TactixOpsecController.readLivePowerProfile(context, device)
+    }
+    val liveEst = remember(battPct, liveProfile) {
+        TactixBatteryEstimator.estimate(battPct, liveProfile)
+    }
+    val presets = remember(battPct) { TactixBatteryEstimator.comparePresets(battPct) }
+
+    LazyColumn(
+        Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item(key = "battery_card") {
+            Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = palette.surfaceContainer)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Estimated Watch Battery", style = MaterialTheme.typography.titleMedium, color = palette.onSurface)
+                        Text(
+                            if (battIsEstimated) "Assumed 100%" else "$battPct%",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = palette.primary,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Text(
+                        "${liveEst.formatted} (${liveEst.hoursRemaining.toInt()} h) @ ${liveEst.drawMa} mA · GT 5 Pro 524 mAh",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = palette.onSurface,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        WatchGpsMode.values().forEach { mode ->
+                            FilterChip(
+                                selected = gpsMode == mode,
+                                onClick = { onGpsModeSelect(mode) },
+                                label = { Text(mode.label, maxLines = 1) },
+                            )
+                        }
+                    }
+                    presets.forEach { (label, est) ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(label, style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant)
+                            Text("${est.formatted} (${est.drawMa}mA)", style = MaterialTheme.typography.bodySmall, color = palette.onSurface, fontFamily = FontFamily.Monospace)
+                        }
+                    }
+                    Text(
+                        "Hardware note: GT 5 Pro uses AMOLED (not solar MIP). Disabling optical LEDs, lift-wake, BT, and continuous GPS stretches runtime significantly, but carry a power bank for multi-week ops.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        item(key = "nvg_card") {
+            Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = palette.surfaceContainer)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("NVG Blackout Mode", style = MaterialTheme.typography.titleMedium, color = palette.onSurface)
+                            Text("Kills green HR, SpO2, TruSleep, Stress & Arrhythmia LEDs + Lift-Wake + DND + crimson OLED floor", style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant)
+                        }
+                        Switch(checked = nvg, onCheckedChange = onToggleNvg)
+                    }
+                    Text("Watch NVG brightness floor: $nvgBright / 20", style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant)
+                    Slider(
+                        value = nvgBright.toFloat(),
+                        onValueChange = { onBrightChange(it.toInt().coerceIn(1, 20)) },
+                        valueRange = 1f..20f,
+                        steps = 18,
+                    )
+                }
+            }
+        }
+
+        item(key = "stealth_card") {
+            Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = palette.surfaceContainer)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Stealth OPSEC Mode", style = MaterialTheme.typography.titleMedium, color = palette.onSurface)
+                            Text("Silences notifications, disables GPS track logging & auto-tile sync, kills LEDs, and optionally disconnects BLE", style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant)
+                        }
+                        Switch(checked = stealth, onCheckedChange = { onToggleStealth(it, disconnectBle) })
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = disconnectBle, onCheckedChange = { disconnectBle = it })
+                        Text("Disconnect BLE after sending config to watch", style = MaterialTheme.typography.bodySmall, color = palette.onSurface)
+                    }
+                    Text(
+                        "Complete RF cut requires toggling Bluetooth OFF in Watch Quick Settings (Lite Wearable apps cannot power down the OS radio).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        item(key = "timers_card") {
+            Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = palette.surfaceContainer)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Silent Vibrating Alarms & Sentry Timers", style = MaterialTheme.typography.titleMedium, color = palette.onSurface)
+                    Text("Native watch alarms (1-shot, zero sound):", style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        listOf(30 to "+30m", 60 to "+1h", 120 to "+2h", 240 to "+4h").forEach { (mins, lbl) ->
+                            OutlinedButton(
+                                onClick = { onScheduleAlarmOffset(mins) },
+                                modifier = Modifier.weight(1f),
+                            ) { Text(lbl, maxLines = 1) }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = repeatSentry, onCheckedChange = { repeatSentry = it })
+                        Text("Auto-repeat watch sentry rotation timer", style = MaterialTheme.typography.bodySmall, color = palette.onSurface)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        listOf(900 to "15m", 1800 to "30m", 3600 to "1h", 7200 to "2h").forEach { (sec, lbl) ->
+                            Button(
+                                onClick = { onPushSentryTimer(sec, repeatSentry) },
+                                enabled = device.isInitialized,
+                                modifier = Modifier.weight(1f),
+                            ) { Text(lbl, maxLines = 1) }
+                        }
+                    }
+                }
+            }
+        }
+
+        item(key = "kill_card") {
+            Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = palette.surfaceContainer)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Emergency Kill Switch", style = MaterialTheme.typography.titleMedium, color = palette.error)
+                    Text("Two-step wipe of saved waypoints, grids, tracks, and offline maps (keeps watch pairing intact).", style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant)
+                    if (statusText.isNotBlank()) {
+                        Text("Status: $statusText", style = MaterialTheme.typography.bodySmall, color = palette.secondary)
+                    }
+                    Button(
+                        onClick = { showKillDialog = true },
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.error),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Kill Switch (Wipe Tactical Data)") }
+                }
+            }
+        }
+    }
+
+    if (showKillDialog) {
+        var wipeWatch by remember { mutableStateOf(true) }
+        var wipePhone by remember { mutableStateOf(true) }
+        AlertDialog(
+            onDismissRequest = { showKillDialog = false },
+            title = { Text("Confirm Tactical Data Wipe") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("This immediately deletes stored waypoints, tracks, maps, and cached coordinates. Cannot be undone.")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = wipeWatch, onCheckedChange = { wipeWatch = it })
+                        Text("Send wipe to Tactix watch app")
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = wipePhone, onCheckedChange = { wipePhone = it })
+                        Text("Wipe phone Tactix storage")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onKillSwitch(wipeWatch, wipePhone)
+                    showKillDialog = false
+                }) { Text("WIPE NOW", color = palette.error, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showKillDialog = false }) { Text(stringResource(android.R.string.cancel)) }
+            },
+        )
     }
 }
 
@@ -389,6 +723,10 @@ private fun MapSyncTab(
 ) {
     val context = LocalContext.current
     val palette = LocalUltimatePalette.current
+    val latVal = latText.toDoubleOrNull()
+    val lonVal = lonText.toDoubleOrNull()
+    val mgrsStr = if (latVal != null && lonVal != null) TactixGeoMath.toMgrs(latVal, lonVal, 5) else "--"
+    val utmStr = if (latVal != null && lonVal != null) TactixGeoMath.toUtm(latVal, lonVal).format() else "--"
 
     LazyColumn(
         Modifier.fillMaxSize().padding(16.dp),
@@ -425,6 +763,19 @@ private fun MapSyncTab(
         item(key = "controls_card") {
             Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = palette.surfaceContainer)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("MGRS: $mgrsStr", style = MaterialTheme.typography.bodyMedium, color = palette.primary, fontFamily = FontFamily.Monospace)
+                            Text("UTM: $utmStr", style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant, fontFamily = FontFamily.Monospace)
+                        }
+                        IconButton(onClick = {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            cm.setPrimaryClip(ClipData.newPlainText("MGRS", "$mgrsStr ($latText, $lonText)"))
+                            Toast.makeText(context, R.string.ult_huawei_copied, Toast.LENGTH_SHORT).show()
+                        }) {
+                            Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.ult_huawei_copy))
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = latText,
@@ -590,7 +941,7 @@ private fun AlpineQuestTab(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text("${wp.name} · ${wp.source}", style = MaterialTheme.typography.bodyMedium, color = palette.onSurface, fontWeight = FontWeight.SemiBold)
-                        Text(TactixGeoMath.toMgrs(wp.lat, wp.lon, 4), style = MaterialTheme.typography.bodySmall, color = palette.primary, fontFamily = FontFamily.Monospace)
+                        Text(TactixGeoMath.toMgrs(wp.lat, wp.lon, 5), style = MaterialTheme.typography.bodySmall, color = palette.primary, fontFamily = FontFamily.Monospace)
                         Text(String.format(Locale.US, "%.5f, %.5f · %.0fm", wp.lat, wp.lon, wp.ele), style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant)
                     }
                     IconButton(onClick = { AlpineQuestLauncher.openLocation(context, wp.lat, wp.lon, wp.name) }) {

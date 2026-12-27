@@ -95,6 +95,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiState;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.dev.HuaweiCustomAppRegistry;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.dev.HuaweiDevEvents;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.tactix.HuaweiTactixRouter;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.tactix.TactixOpsecController;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.tactix.TactixStore;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.dev.HuaweiLocalBridgeDelegate;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.dev.HuaweiPlayBridge;
@@ -407,6 +408,11 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         huaweiDevFilter.addAction(HuaweiDevEvents.CMD_TACTIX_PUSH_TILE);
         huaweiDevFilter.addAction(HuaweiDevEvents.CMD_TACTIX_PUSH_PACK);
         huaweiDevFilter.addAction(HuaweiDevEvents.CMD_TACTIX_SYNC_WPS);
+        huaweiDevFilter.addAction(HuaweiDevEvents.CMD_TACTIX_APPLY_NVG);
+        huaweiDevFilter.addAction(HuaweiDevEvents.CMD_TACTIX_APPLY_STEALTH);
+        huaweiDevFilter.addAction(HuaweiDevEvents.CMD_TACTIX_PUSH_TIMER);
+        huaweiDevFilter.addAction(HuaweiDevEvents.CMD_TACTIX_PUSH_CFG);
+        huaweiDevFilter.addAction(HuaweiDevEvents.CMD_TACTIX_KILL_SWITCH);
         LocalBroadcastManager.getInstance(this).registerReceiver(huaweiDevInternalReceiver, huaweiDevFilter);
     }
 
@@ -1308,6 +1314,40 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                 case HuaweiDevEvents.CMD_TACTIX_SYNC_WPS: {
                     String watchPkg = TactixStore.getWatchBundleId(context);
                     new Thread(() -> HuaweiTactixRouter.INSTANCE.pushWaypoints(context, sp, watchPkg, null), "TactixWpsPush").start();
+                    break;
+                }
+                case HuaweiDevEvents.CMD_TACTIX_APPLY_NVG: {
+                    boolean nvg = intent.getBooleanExtra(HuaweiDevEvents.EXTRA_TACTIX_NVG, false);
+                    int bright = intent.getIntExtra(HuaweiDevEvents.EXTRA_TACTIX_BRIGHTNESS, TactixStore.INSTANCE.getWatchNvgBrightness(context));
+                    TactixOpsecController.INSTANCE.applyNvgBlackout(context, sp, nvg, bright);
+                    break;
+                }
+                case HuaweiDevEvents.CMD_TACTIX_APPLY_STEALTH: {
+                    boolean stealth = intent.getBooleanExtra(HuaweiDevEvents.EXTRA_TACTIX_STEALTH, false);
+                    boolean disconnect = intent.getBooleanExtra(HuaweiDevEvents.EXTRA_TACTIX_DISCONNECT, true);
+                    TactixOpsecController.INSTANCE.applyStealthMode(context, sp, stealth, disconnect);
+                    break;
+                }
+                case HuaweiDevEvents.CMD_TACTIX_PUSH_TIMER: {
+                    int sec = intent.getIntExtra(HuaweiDevEvents.EXTRA_TACTIX_TIMER_SEC, 1800);
+                    boolean repeat = intent.getBooleanExtra(HuaweiDevEvents.EXTRA_TACTIX_TIMER_REPEAT, true);
+                    String watchPkg = TactixStore.getWatchBundleId(context);
+                    new Thread(() -> HuaweiTactixRouter.INSTANCE.pushWatchTimer(context, sp, sec, repeat, watchPkg, null), "TactixTimerPush").start();
+                    break;
+                }
+                case HuaweiDevEvents.CMD_TACTIX_PUSH_CFG: {
+                    String gpsMode = intent.getStringExtra(HuaweiDevEvents.EXTRA_TACTIX_GPS_MODE);
+                    if (gpsMode != null) {
+                        TactixStore.INSTANCE.setWatchGpsMode(context, gpsMode);
+                    }
+                    String watchPkg = TactixStore.getWatchBundleId(context);
+                    new Thread(() -> HuaweiTactixRouter.INSTANCE.pushWatchConfig(context, sp, watchPkg, null), "TactixCfgPush").start();
+                    break;
+                }
+                case HuaweiDevEvents.CMD_TACTIX_KILL_SWITCH: {
+                    boolean wipeWatch = intent.getBooleanExtra(HuaweiDevEvents.EXTRA_TACTIX_WIPE_WATCH, true);
+                    boolean wipePhone = intent.getBooleanExtra(HuaweiDevEvents.EXTRA_TACTIX_WIPE_PHONE, true);
+                    TactixOpsecController.INSTANCE.executeKillSwitch(context, sp, wipeWatch, wipePhone);
                     break;
                 }
                 default:

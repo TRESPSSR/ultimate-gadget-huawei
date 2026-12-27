@@ -6108,8 +6108,9 @@
     <string name="huawei_offline_maps_free_space_label">Watch free space</string>
     <string name="huawei_offline_maps_install_bin">Install .bin</string>
     <string name="ult_tactix_title">Tactix &amp; AlpineQuest</string>
-    <string name="ult_tactix_sub">Offline .aqm/.mbtiles watch tiles, GPX/KML sync &amp; MGRS waypoints</string>
+    <string name="ult_tactix_sub">OPSEC blackout, battery est, offline maps &amp; MGRS waypoints</string>
+    <string name="ult_tactix_tab_opsec">OPSEC</string>
     <string name="ult_tactix_tab_map">Map Sync</string>
-    <string name="ult_tactix_tab_alpine">AlpineQuest</string>
-    <string name="ult_tactix_tab_link">Watch Link</string>
+    <string name="ult_tactix_tab_alpine">AlpineQ</string>
+    <string name="ult_tactix_tab_link">Watch</string>
 </resources>

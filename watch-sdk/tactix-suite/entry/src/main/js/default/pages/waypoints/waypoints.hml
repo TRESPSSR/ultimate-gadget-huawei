@@ -1,18 +1,18 @@
-<div class="root" style="background-color: {{nvg ? '#120303' : '#0b120d'}};">
-    <text class="title" style="color: {{nvg ? '#ff5544' : '#4cff82'}};">{{activeName}}</text>
-    <text class="big" style="color: {{nvg ? '#ff6655' : '#e8ffe8'}};">{{distText}}</text>
-    <text class="sub" style="color: {{nvg ? '#c03a30' : '#73c68a'}};">{{bearingText}}</text>
-    <text class="meta">{{indexText}}</text>
+<div class="root" style="background-color: {{bgColor}};">
+    <text class="title" style="color: {{fgAccent}};">{{activeName}}</text>
+    <text class="big" style="color: {{fgMain}};">{{distText}}</text>
+    <text class="sub" style="color: {{fgSub}};">{{bearingText}}</text>
+    <text class="meta" style="color: {{fgSub}};">{{indexText}}</text>
     <div class="bar">
-        <input type="button" value="PREV" class="btn" onclick="prevWp" />
-        <input type="button" value="NEXT" class="btn" onclick="nextWp" />
+        <input type="button" value="PREV" class="btn" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="prevWp" />
+        <input type="button" value="NEXT" class="btn" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="nextWp" />
     </div>
     <div class="bar">
-        <input type="button" value="MARK" class="btn-warn" onclick="markHere" />
-        <input type="button" value="SYNC" class="btn" onclick="syncPhone" />
+        <input type="button" value="MARK" class="btn" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="markHere" />
+        <input type="button" value="SYNC" class="btn" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="syncPhone" />
     </div>
     <div class="bar">
-        <input type="button" value="DEL" class="btn-del" onclick="deleteWp" />
-        <input type="button" value="BACK" class="btn" onclick="goBack" />
+        <input type="button" value="DEL" class="btn" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="deleteWp" />
+        <input type="button" value="BACK" class="btn" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="goBack" />
     </div>
 </div>
