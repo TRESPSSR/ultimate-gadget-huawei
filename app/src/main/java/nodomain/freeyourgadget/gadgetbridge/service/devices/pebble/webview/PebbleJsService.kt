@@ -28,6 +28,7 @@ import android.view.View
 import android.webkit.ValueCallback
 import android.webkit.WebView
 import androidx.core.app.NotificationCompat
+import nodomain.freeyourgadget.gadgetbridge.BuildConfig
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.internet.InternetRequestType
@@ -102,7 +103,7 @@ class PebbleJsService : Service() {
         Handler(Looper.getMainLooper()).post {
             if (!webviews.containsKey(device.address)) {
                 LOG.info("WEBVIEW starting for device ${device.address}")
-                WebView.setWebContentsDebuggingEnabled(true)
+                WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
                 val uiContext = applicationContext.createConfigurationContext(resources.configuration)
                 val gbWebClient = GBWebClient(InternetRequestType.PEBBLE_BACKGROUND_JS, device)
                 @Suppress("DEPRECATION") // FIXME replace with non-deprecated code

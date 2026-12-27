@@ -1,0 +1,30 @@
+{
+  "high": {
+    "code: The App uses ECB mode": "Inherited from Gadgetbridge: some watches and air conditioners pair with AES-ECB; the protocol is theirs.",
+    "code: The App uses the encryption mode CBC": "Inherited from Gadgetbridge: the format of some watches' messages; the protocol is theirs.",
+    "manifest: App can be installed on a vulnerable unpatched Android version": "Inherited from Gadgetbridge: it still supports old phones (minSdk 23).",
+    "network: Base config is configured to trust user installed certificates": "People with a server at home install their own certificate authority.",
+    "network: Base config is insecurely configured to permit clear text traffic to all domains": "Inherited from Gadgetbridge: the apps of the Bangle.js watch may ask for http pages.",
+    "certificate: Application signed with debug certificate": "CI has no signing key, so this build uses the debug one; the release workflow signs with the real key."
+  },
+  "permission": {
+    "android.permission.ACCESS_BACKGROUND_LOCATION": "Sends the position to the watch with the screen off.",
+    "android.permission.ACCESS_COARSE_LOCATION": "Finding Bluetooth devices, before Android 12.",
+    "android.permission.ACCESS_FINE_LOCATION": "Finding Bluetooth devices, and the position for the watch.",
+    "android.permission.ANSWER_PHONE_CALLS": "Answers or rejects a call from the watch.",
+    "android.permission.BLUETOOTH_CONNECT": "Talks to the watch.",
+    "android.permission.BLUETOOTH_SCAN": "Finds the watch.",
+    "android.permission.CALL_PHONE": "Calls from the watch.",
+    "android.permission.CAMERA": "Scans pairing codes, and the watch as camera remote.",
+    "android.permission.POST_NOTIFICATIONS": "State of the connection.",
+    "android.permission.PROCESS_OUTGOING_CALLS": "Shows the outgoing call on the watch, on old phones.",
+    "android.permission.READ_CALENDAR": "Sends the events to the watch.",
+    "android.permission.READ_CALL_LOG": "Number of the incoming call.",
+    "android.permission.READ_CONTACTS": "Names of who calls or writes.",
+    "android.permission.READ_EXTERNAL_STORAGE": "Files to install, on old phones.",
+    "android.permission.READ_PHONE_STATE": "Knows that a call comes in.",
+    "android.permission.RECEIVE_SMS": "Shows messages on the watch.",
+    "android.permission.SEND_SMS": "Quick replies from the watch.",
+    "android.permission.SYSTEM_ALERT_WINDOW": "Opens things on the phone when asked from the watch."
+  }
+}

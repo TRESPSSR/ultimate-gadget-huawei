@@ -142,8 +142,8 @@ android {
         minSdk = 23
 
         // Note: always bump BOTH versionCode and versionName!
-        versionName "0.115.45"
-        versionCode 321
+        versionName "0.115.46"
+        versionCode 322
         vectorDrawables.useSupportLibrary = true
         buildConfigField "String", "GIT_HASH_SHORT", "\"${getGitHashShort()}\""
         buildConfigField "String", "GIT_DIRTY_STATUS", "\"${getGitDirtyFlag()}\""
@@ -348,6 +348,12 @@ androidComponents {
 }
 
 dependencies {
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-android") {
+            because("other libraries ask for one with a known vulnerability (GHSA-xxph-c9ww-hj94)")
+        }
+    }
+
     coreLibraryDesugaring libs.desugar.jdk.libs
 
     implementation libs.androidx.constraintlayout

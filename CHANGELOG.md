@@ -2,6 +2,10 @@
 
 <!-- For contributors: do not modify this file - the project maintainers will update it as needed -->
 
+#### 0.115.46
+
+* **Security**: The pages of the watch app stores and of the Pebble apps can no longer be inspected from a computer in the published app
+
 #### 0.115.45
 
 * **Name in your language**: The name under the icon follows the phone's language: Reloj in Spanish, and also in the other languages of the app
