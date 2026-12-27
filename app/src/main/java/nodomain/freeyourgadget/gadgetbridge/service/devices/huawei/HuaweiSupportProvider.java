@@ -391,6 +391,12 @@ public class HuaweiSupportProvider {
     }
 
     public HuaweiP2PDevAssistApp getHuaweiP2PDevAssistApp() {
+        if (huaweiP2PManager == null) {
+            return null;
+        }
+        if (HuaweiP2PDevAssistApp.getRegisteredInstance(huaweiP2PManager) == null) {
+            new HuaweiP2PDevAssistApp(huaweiP2PManager).register();
+        }
         return HuaweiP2PDevAssistApp.getRegisteredInstance(huaweiP2PManager);
     }
 

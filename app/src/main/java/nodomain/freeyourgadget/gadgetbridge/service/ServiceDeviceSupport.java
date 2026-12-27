@@ -76,6 +76,10 @@ public class ServiceDeviceSupport implements DeviceSupport {
         this.flags = flags;
     }
 
+    public DeviceSupport getDelegate() {
+        return delegate;
+    }
+
     @Override
     public void setContext(@NonNull final GBDevice gbDevice,
                            @NonNull final BluetoothAdapter btAdapter,

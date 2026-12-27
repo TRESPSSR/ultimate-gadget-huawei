@@ -1157,16 +1157,27 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
     }
 
     @Nullable
+    public static HuaweiSupportProvider unwrapHuaweiSupportProvider(@Nullable DeviceSupport support) {
+        DeviceSupport current = support;
+        int depth = 0;
+        while (current instanceof ServiceDeviceSupport && depth < 8) {
+            current = ((ServiceDeviceSupport) current).getDelegate();
+            depth++;
+        }
+        if (current instanceof HuaweiBRSupport) {
+            return ((HuaweiBRSupport) current).getSupportProvider();
+        }
+        if (current instanceof HuaweiLESupport) {
+            return ((HuaweiLESupport) current).getSupportProvider();
+        }
+        return null;
+    }
+
+    @Nullable
     private HuaweiSupportProvider findHuaweiSupportProvider(@Nullable String deviceAddress) {
         HuaweiSupportProvider fallback = null;
         for (DeviceStruct struct : deviceStructs) {
-            DeviceSupport support = struct.getDeviceSupport();
-            HuaweiSupportProvider sp = null;
-            if (support instanceof HuaweiBRSupport) {
-                sp = ((HuaweiBRSupport) support).getSupportProvider();
-            } else if (support instanceof HuaweiLESupport) {
-                sp = ((HuaweiLESupport) support).getSupportProvider();
-            }
+            HuaweiSupportProvider sp = unwrapHuaweiSupportProvider(struct.getDeviceSupport());
             if (sp == null) {
                 continue;
             }
