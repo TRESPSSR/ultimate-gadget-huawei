@@ -47,6 +47,9 @@ object HuaweiDevEvents {
     const val CMD_P2P_PING = "$PREFIX.huawei.dev.CMD_P2P_PING"
     const val CMD_P2P_SEND_FILE = "$PREFIX.huawei.dev.CMD_P2P_SEND_FILE"
     const val CMD_LOCAL_SERVER_REFRESH = "$PREFIX.huawei.dev.CMD_LOCAL_SERVER_REFRESH"
+    const val CMD_TACTIX_PUSH_TILE = "$PREFIX.huawei.dev.CMD_TACTIX_PUSH_TILE"
+    const val CMD_TACTIX_PUSH_PACK = "$PREFIX.huawei.dev.CMD_TACTIX_PUSH_PACK"
+    const val CMD_TACTIX_SYNC_WPS = "$PREFIX.huawei.dev.CMD_TACTIX_SYNC_WPS"
 
     // Opt-in external Broadcast Intent API (watch apps <-> external Android apps / Termux / scripts)
     const val ACTION_EXT_P2P_SEND = "$PREFIX.HUAWEI_P2P_SEND"
@@ -79,6 +82,10 @@ object HuaweiDevEvents {
     const val EXTRA_MESSAGE = "message"
     const val EXTRA_SUCCESS = "success"
     const val EXTRA_SEQUENCE_ID = "sequence_id"
+    const val EXTRA_TACTIX_LAT = "tactix_lat"
+    const val EXTRA_TACTIX_LON = "tactix_lon"
+    const val EXTRA_TACTIX_ZOOM = "tactix_zoom"
+    const val EXTRA_TACTIX_NVG = "tactix_nvg"
 
     @JvmStatic
     fun emitInstallStatus(

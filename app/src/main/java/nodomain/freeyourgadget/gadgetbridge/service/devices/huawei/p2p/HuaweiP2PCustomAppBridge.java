@@ -38,6 +38,7 @@ import java.util.concurrent.TimeUnit;
 
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.dev.HuaweiCustomAppRegistry;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.dev.HuaweiDevEvents;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.tactix.HuaweiTactixRouter;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.dev.HuaweiPlayBridge;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.packets.P2P;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.HuaweiP2PManager;
@@ -174,6 +175,7 @@ public class HuaweiP2PCustomAppBridge {
                 }
                 HuaweiCustomAppRegistry.recordLog(ctx, deviceAddress, "IN", "DATA", srcPkg, dstPkg, ACK_DATA_OK, preview, data.length);
                 pushSse("p2p_message", buildPacketJson(deviceAddress, srcPkg, srcFp, dstPkg, dstFp, packet.sequenceId, ACK_DATA_OK, preview, data.length, ""));
+                HuaweiTactixRouter.onIncomingWatchMessage(ctx, sp, srcPkg, srcFp, data);
                 break;
             }
             case 3: { // ACK from watch app for our outgoing PING or DATA
@@ -257,6 +259,7 @@ public class HuaweiP2PCustomAppBridge {
 
         String summary = safeName + " (" + bytes.length + " bytes)" + (savedPath.isEmpty() ? "" : " -> " + savedPath);
         HuaweiCustomAppRegistry.recordLog(ctx, deviceAddress, "IN", "FILE", srcPkg, dstPkg, 0, summary, bytes.length);
+        HuaweiTactixRouter.onIncomingWatchFile(ctx, sp, srcPkg, srcFp, safeName, savedPath, bytes);
         try {
             JSONObject obj = new JSONObject();
             obj.put("deviceAddress", deviceAddress);

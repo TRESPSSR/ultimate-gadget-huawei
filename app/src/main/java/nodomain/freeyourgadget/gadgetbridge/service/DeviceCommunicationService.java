@@ -94,6 +94,8 @@ import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiState;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.dev.HuaweiCustomAppRegistry;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.dev.HuaweiDevEvents;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.tactix.HuaweiTactixRouter;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.tactix.TactixStore;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.dev.HuaweiLocalBridgeDelegate;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.dev.HuaweiPlayBridge;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.BluetoothConnectReceiver;
@@ -402,6 +404,9 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         huaweiDevFilter.addAction(HuaweiDevEvents.CMD_P2P_PING);
         huaweiDevFilter.addAction(HuaweiDevEvents.CMD_P2P_SEND_FILE);
         huaweiDevFilter.addAction(HuaweiDevEvents.CMD_LOCAL_SERVER_REFRESH);
+        huaweiDevFilter.addAction(HuaweiDevEvents.CMD_TACTIX_PUSH_TILE);
+        huaweiDevFilter.addAction(HuaweiDevEvents.CMD_TACTIX_PUSH_PACK);
+        huaweiDevFilter.addAction(HuaweiDevEvents.CMD_TACTIX_SYNC_WPS);
         LocalBroadcastManager.getInstance(this).registerReceiver(huaweiDevInternalReceiver, huaweiDevFilter);
     }
 
@@ -1280,6 +1285,29 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                             HuaweiCustomAppRegistry.recordLog(context, deviceAddress, "OUT", "FILE", watchPkg, phonePkg, -1, "Read failed: " + e.getMessage(), 0);
                         }
                     }
+                    break;
+                }
+                case HuaweiDevEvents.CMD_TACTIX_PUSH_TILE: {
+                    double lat = intent.getDoubleExtra(HuaweiDevEvents.EXTRA_TACTIX_LAT, 0.0);
+                    double lon = intent.getDoubleExtra(HuaweiDevEvents.EXTRA_TACTIX_LON, 0.0);
+                    int zoom = intent.getIntExtra(HuaweiDevEvents.EXTRA_TACTIX_ZOOM, TactixStore.INSTANCE.getDefaultZoom(context));
+                    boolean nvg = intent.getBooleanExtra(HuaweiDevEvents.EXTRA_TACTIX_NVG, false);
+                    String watchPkg = TactixStore.getWatchBundleId(context);
+                    new Thread(() -> HuaweiTactixRouter.INSTANCE.pushCurrentTile(context, sp, watchPkg, null, lat, lon, zoom, nvg), "TactixTilePush").start();
+                    break;
+                }
+                case HuaweiDevEvents.CMD_TACTIX_PUSH_PACK: {
+                    double lat = intent.getDoubleExtra(HuaweiDevEvents.EXTRA_TACTIX_LAT, 0.0);
+                    double lon = intent.getDoubleExtra(HuaweiDevEvents.EXTRA_TACTIX_LON, 0.0);
+                    int zoom = intent.getIntExtra(HuaweiDevEvents.EXTRA_TACTIX_ZOOM, TactixStore.INSTANCE.getDefaultZoom(context));
+                    boolean nvg = intent.getBooleanExtra(HuaweiDevEvents.EXTRA_TACTIX_NVG, false);
+                    String watchPkg = TactixStore.getWatchBundleId(context);
+                    new Thread(() -> HuaweiTactixRouter.INSTANCE.pushOfflineAreaPack(context, sp, watchPkg, null, lat, lon, zoom, nvg), "TactixPackPush").start();
+                    break;
+                }
+                case HuaweiDevEvents.CMD_TACTIX_SYNC_WPS: {
+                    String watchPkg = TactixStore.getWatchBundleId(context);
+                    new Thread(() -> HuaweiTactixRouter.INSTANCE.pushWaypoints(context, sp, watchPkg, null), "TactixWpsPush").start();
                     break;
                 }
                 default:

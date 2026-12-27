@@ -1,0 +1,17 @@
+.root {
+    width: 466px;
+    height: 466px;
+    background-color: #0b120d;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+}
+.brand {
+    font-size: 46px;
+    color: #4cff82;
+}
+.sub {
+    font-size: 22px;
+    color: #9cb8a4;
+    margin-top: 8px;
+}

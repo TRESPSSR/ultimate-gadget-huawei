@@ -1,0 +1,17 @@
+.root {
+    width: 466px;
+    height: 466px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+.label { font-size: 18px; color: #7ea38a; }
+.heading { font-size: 64px; }
+.cardinal { font-size: 28px; color: #e8ffe8; margin-bottom: 10px; }
+.row { font-size: 21px; color: #b9d4c2; margin-top: 4px; }
+.bar { margin-top: 14px; }
+.btn {
+    width: 140px; height: 48px; border-radius: 24px;
+    background-color: #1f5c34; color: #e8ffe8; font-size: 20px;
+}

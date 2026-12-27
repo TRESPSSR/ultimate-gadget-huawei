@@ -163,6 +163,12 @@ class UltimateDeviceActivity : AppCompatActivity() {
                     getString(R.string.ult_huawei_dev_studio_sub),
                     section = sWatch,
                 )
+                options += DeviceOptionUi(
+                    "huawei_tactix",
+                    getString(R.string.ult_tactix_title),
+                    getString(R.string.ult_tactix_sub),
+                    section = sWatch,
+                )
             }
         }
 
@@ -252,6 +258,9 @@ class UltimateDeviceActivity : AppCompatActivity() {
             )
             "huawei_dev_studio" -> startActivity(
                 nodomain.freeyourgadget.gadgetbridge.activities.ultimate.huawei.UltimateHuaweiDevActivity.intent(this, device),
+            )
+            "huawei_tactix" -> startActivity(
+                nodomain.freeyourgadget.gadgetbridge.activities.ultimate.huawei.UltimateTactixActivity.intent(this, device),
             )
             "timers" -> startActivity(
                 nodomain.freeyourgadget.gadgetbridge.activities.ultimate.clock.UltimateTimersActivity.intent(this, device),

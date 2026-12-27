@@ -1,75 +1,41 @@
-var bridgeModule = require('../../common/bridge.js');
+import bridge from '../../common/bridge.js';
 
 export default {
     data: {
         status: 'Connecting...',
         lastMessage: 'Waiting for phone',
-        counter: 0,
-        bridge: null
+        counter: 0
     },
     onInit: function () {
         var self = this;
-        self.bridge = bridgeModule.createBridge({
-            onLog: function (msg) {
-                self.status = msg;
-            }
-        });
-        self.bridge.onMessage(function (raw, parsed) {
+        bridge.listen(function (parsed, raw) {
             if (parsed && parsed.cmd) {
                 self.lastMessage = 'cmd: ' + parsed.cmd;
+            } else if (parsed && parsed.t) {
+                self.lastMessage = 't: ' + parsed.t;
             } else {
-                self.lastMessage = raw.slice(0, 64);
+                self.lastMessage = String(raw || '').slice(0, 64);
             }
         });
     },
     onShow: function () {
         var self = this;
-        if (!self.bridge) return;
-        self.bridge.init({
-            onSuccess: function () {
-                self.status = 'Ready';
-            },
-            onFailure: function () {
-                self.status = 'Init failed';
-            }
+        bridge.start(function (err) {
+            self.status = err ? ('Err: ' + err) : 'Ready';
         });
-    },
-    onDestroy: function () {
-        if (this.bridge) {
-            this.bridge.destroy();
-        }
     },
     onPing: function () {
         var self = this;
-        if (!self.bridge) return;
-        self.status = 'Pinging...';
-        self.bridge.ping({
-            onSuccess: function () {
-                self.status = 'Ping OK';
-            },
-            onFailure: function () {
-                self.status = 'Ping failed';
-            }
+        self.status = 'Sending...';
+        bridge.send({ t: 'ping', ts: Date.now() }, function (ok, err) {
+            self.status = ok ? 'Ping OK' : ('Fail: ' + (err || ''));
         });
     },
     onHello: function () {
         var self = this;
-        if (!self.bridge) return;
         self.counter += 1;
-        self.bridge.send(
-            {
-                cmd: 'hello',
-                count: self.counter,
-                ts: Date.now()
-            },
-            {
-                onSuccess: function () {
-                    self.status = 'Sent #' + self.counter;
-                },
-                onFailure: function () {
-                    self.status = 'Send failed';
-                }
-            }
-        );
+        bridge.send({ t: 'hello', count: self.counter, ts: Date.now() }, function (ok, err) {
+            self.status = ok ? ('Sent #' + self.counter) : ('Fail: ' + (err || ''));
+        });
     }
 };

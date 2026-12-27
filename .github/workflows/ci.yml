@@ -48,6 +48,26 @@ jobs:
           key: robolectric-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
           restore-keys: robolectric-${{ runner.os }}-
 
+      - name: Prepare persistent debug keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.UG_DEBUG_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.UG_DEBUG_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.UG_DEBUG_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.UG_DEBUG_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ug-debug.p12"
+            {
+              echo "UG_DEBUG_KEYSTORE_FILE=$RUNNER_TEMP/ug-debug.p12"
+              echo "UG_DEBUG_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "UG_DEBUG_KEY_ALIAS=$KEY_ALIAS"
+              echo "UG_DEBUG_KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+            echo "Loaded persistent debug keystore."
+          else
+            echo "No persistent debug keystore secret configured; using runner default."
+          fi
+
       - name: Build and unit tests (mainline debug)
         run: ./gradlew assembleMainlineDebug assemblePlayDebug testMainlineDebugUnitTest
 

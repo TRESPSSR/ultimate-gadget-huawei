@@ -1,39 +1,31 @@
 /**
  * UltimateGadget Lite Wearable P2P Bridge (Huawei Wear Engine, service 0x34).
  *
- * Compatible with Huawei Watch GT 5 Pro (HarmonyOS 5/6 Lite Wearable, JerryScript).
- * Uses `requireModule('@system.wearengine')` (do NOT use ES `import` on Lite Wearable)
- * with a FeatureAbility fallback for older SDKs.
- *
- * Keep JSON messages <= 1000 UTF-8 bytes. Wait for a splash page transition
- * (`pages/index` -> `router.replace('pages/main/main')`) before calling `init()`.
+ * Verified against HarmonyOS / OpenHarmony API 6-9 Lite Wearable (JerryScript):
+ *  - '@system.wearengine' is NOT bundled in OpenHarmony's compiler; load it at runtime via requireModule().
+ *  - Call setPackageName / setFingerprint before subscribeMsg / sendMsg.
+ *  - Open a plain splash page (pages/index/index) and call router.replace() before calling start().
+ *  - Keep JSON messages <= 1000 UTF-8 bytes; use P2P type-7 files for map tiles & larger payloads.
  */
 
 var DEFAULT_PHONE_PACKAGE = 'nodomain.freeyourgadget.gadgetbridge';
-// Matches UltimateGadget's default HuaweiCustomAppRegistry.DEFAULT_PHONE_FINGERPRINT
+// Matches UltimateGadget's HuaweiCustomAppRegistry.DEFAULT_PHONE_FINGERPRINT
 var DEFAULT_PHONE_FINGERPRINT = 'CA612C488CBB19EE1601EAFFFE084ED6AC674AF264A861D9101CF1A3A191693E';
+var STEP_DELAY = 60;
 var MAX_PAYLOAD_BYTES = 1000;
 
-function loadWearEngine() {
-    try {
-        if (typeof requireModule === 'function') {
-            var we = requireModule('@system.wearengine');
-            if (we) {
-                return we;
-            }
-        }
-    } catch (e) {
-        // Ignore and try fallback below.
-    }
-    try {
-        if (typeof globalThis !== 'undefined' && globalThis.system && globalThis.system.wearengine) {
-            return globalThis.system.wearengine;
-        }
-    } catch (e2) {
-        // Ignore.
-    }
-    return null;
-}
+var phonePackage = DEFAULT_PHONE_PACKAGE;
+var phoneFingerprint = DEFAULT_PHONE_FINGERPRINT;
+var wearengine = null;
+var api = null;
+var ready = false;
+var starting = false;
+var failed = false;
+var msgListener = null;
+var fileListener = null;
+var queue = [];
+
+function noop() {}
 
 function utf8ByteLength(str) {
     var total = 0;
@@ -53,201 +45,166 @@ function utf8ByteLength(str) {
     return total;
 }
 
-function createBridge(options) {
-    var opts = options || {};
-    var phonePackage = opts.phonePackage || DEFAULT_PHONE_PACKAGE;
-    var phoneFingerprint = opts.phoneFingerprint || DEFAULT_PHONE_FINGERPRINT;
-    var wearEngine = loadWearEngine();
-    var p2pClient = null;
-    var messageHandler = null;
-    var initialized = false;
-
-    function log(msg) {
-        if (typeof opts.onLog === 'function') {
-            opts.onLog(msg);
-        }
+function receive(data) {
+    if (!data || data.isRegister) {
+        return;
     }
-
-    function ensureClient() {
-        if (p2pClient) {
-            return p2pClient;
+    if (data.isFileType) {
+        if (fileListener) {
+            fileListener(data);
         }
-        if (wearEngine && typeof wearEngine.P2pClient === 'function') {
-            p2pClient = new wearEngine.P2pClient();
-            p2pClient.setPeerPkgName(phonePackage);
-            p2pClient.setPeerFingerPrint(phoneFingerprint);
-            return p2pClient;
-        }
-        if (typeof FeatureAbility !== 'undefined' && FeatureAbility.callAbility) {
-            // Minimal shim for environments exposing only FeatureAbility.
-            p2pClient = {
-                _fallback: true,
-                ping: function (cb) {
-                    FeatureAbility.callAbility({
-                        bundleName: phonePackage,
-                        abilityName: 'WearEnginePing',
-                        messageCode: 1,
-                        data: {}
-                    }).then(function (res) {
-                        if (cb && cb.onSuccess) cb.onSuccess(res);
-                    }).catch(function (err) {
-                        if (cb && cb.onFailure) cb.onFailure(err);
-                    });
-                },
-                send: function (builder, cb) {
-                    FeatureAbility.callAbility({
-                        bundleName: phonePackage,
-                        abilityName: 'WearEngineSend',
-                        messageCode: 2,
-                        data: { message: builder.message }
-                    }).then(function (res) {
-                        if (cb && cb.onSuccess) cb.onSuccess(res);
-                    }).catch(function (err) {
-                        if (cb && cb.onFailure) cb.onFailure(err);
-                    });
-                },
-                registerReceiver: function (cb) {
-                    if (cb && cb.onSuccess) cb.onSuccess();
-                },
-                unregisterReceiver: function () {}
-            };
-            return p2pClient;
-        }
-        return null;
+        return;
     }
-
-    function init(callback) {
-        var client = ensureClient();
-        if (!client) {
-            log('WearEngine module unavailable');
-            if (callback && callback.onFailure) callback.onFailure('wearengine_unavailable');
-            return;
-        }
-        if (initialized) {
-            if (callback && callback.onSuccess) callback.onSuccess();
-            return;
-        }
-        try {
-            client.registerReceiver({
-                onSuccess: function () {
-                    initialized = true;
-                    log('P2P receiver registered');
-                    if (callback && callback.onSuccess) callback.onSuccess();
-                },
-                onFailure: function (err) {
-                    log('Receiver registration failed');
-                    if (callback && callback.onFailure) callback.onFailure(err);
-                },
-                onReceiveMessage: function (data) {
-                    var raw = '';
-                    if (typeof data === 'string') {
-                        raw = data;
-                    } else if (data && typeof data.data === 'string') {
-                        raw = data.data;
-                    } else if (data && data.message) {
-                        raw = String(data.message);
-                    }
-                    var parsed = null;
-                    try {
-                        parsed = JSON.parse(raw);
-                    } catch (e) {
-                        parsed = null;
-                    }
-                    if (typeof messageHandler === 'function') {
-                        messageHandler(raw, parsed);
-                    }
-                }
-            });
-        } catch (e) {
-            log('registerReceiver exception');
-            if (callback && callback.onFailure) callback.onFailure(e);
-        }
+    if (!msgListener) {
+        return;
     }
-
-    function onMessage(fn) {
-        messageHandler = fn;
+    var raw = typeof data === 'string' ? data : (data.message || '');
+    var parsed = null;
+    try {
+        parsed = JSON.parse(raw);
+    } catch (e) {
+        parsed = null;
     }
-
-    function ping(callback) {
-        var client = ensureClient();
-        if (!client) {
-            if (callback && callback.onFailure) callback.onFailure('wearengine_unavailable');
-            return;
-        }
-        client.ping({
-            onSuccess: function () {
-                log('Ping OK');
-                if (callback && callback.onSuccess) callback.onSuccess();
-            },
-            onFailure: function (err) {
-                log('Ping failed');
-                if (callback && callback.onFailure) callback.onFailure(err);
-            },
-            onPingResult: function (res) {
-                if (callback && callback.onResult) callback.onResult(res);
-            }
-        });
-    }
-
-    function send(payload, callback) {
-        var client = ensureClient();
-        if (!client) {
-            if (callback && callback.onFailure) callback.onFailure('wearengine_unavailable');
-            return;
-        }
-        var text = typeof payload === 'string' ? payload : JSON.stringify(payload);
-        var byteLen = utf8ByteLength(text);
-        if (byteLen > MAX_PAYLOAD_BYTES) {
-            log('Payload exceeds 1000 bytes: ' + byteLen);
-            if (callback && callback.onFailure) callback.onFailure('payload_too_large');
-            return;
-        }
-        var builder;
-        if (wearEngine && typeof wearEngine.Builder === 'function') {
-            builder = new wearEngine.Builder();
-            builder.setDescription(text);
-        } else {
-            builder = { message: text };
-        }
-        client.send(builder, {
-            onSuccess: function () {
-                if (callback && callback.onSuccess) callback.onSuccess();
-            },
-            onFailure: function (err) {
-                if (callback && callback.onFailure) callback.onFailure(err);
-            },
-            onSendResult: function (code) {
-                if (callback && callback.onResult) callback.onResult(code);
-            }
-        });
-    }
-
-    function destroy() {
-        if (p2pClient && initialized) {
-            try {
-                p2pClient.unregisterReceiver({
-                    onSuccess: function () {}
-                });
-            } catch (e) {
-                // Ignore during teardown.
-            }
-            initialized = false;
-        }
-    }
-
-    return {
-        init: init,
-        ping: ping,
-        send: send,
-        onMessage: onMessage,
-        destroy: destroy,
-        utf8ByteLength: utf8ByteLength,
-        maxPayloadBytes: MAX_PAYLOAD_BYTES
-    };
+    msgListener(parsed, raw);
 }
 
-module.exports = {
-    createBridge: createBridge,
+function later(fn) {
+    setTimeout(fn, STEP_DELAY);
+}
+
+function deliver(item) {
+    try {
+        var text = typeof item.message === 'string' ? item.message : JSON.stringify(item.message);
+        if (utf8ByteLength(text) > MAX_PAYLOAD_BYTES) {
+            if (item.done) item.done(false, 'payload too large');
+            return;
+        }
+        api.sendMsg({
+            deviceId: 'remote',
+            bundleName: phonePackage,
+            abilityName: '',
+            message: text,
+            success: function () {
+                if (item.done) item.done(true, '');
+            },
+            fail: function (data, code) {
+                if (item.done) item.done(false, String(code || data || 'send fail'));
+            }
+        });
+    } catch (e) {
+        if (item.done) item.done(false, String(e));
+    }
+}
+
+function giveUp(report, problem) {
+    starting = false;
+    failed = true;
+    var pending = queue;
+    queue = [];
+    for (var i = 0; i < pending.length; i++) {
+        if (pending[i].done) pending[i].done(false, problem);
+    }
+    if (report) report(problem);
+}
+
+function configure(opts) {
+    if (!opts) return;
+    if (opts.phonePackage) phonePackage = opts.phonePackage;
+    if (opts.phoneFingerprint) phoneFingerprint = opts.phoneFingerprint;
+}
+
+function start(report) {
+    report = report || noop;
+    if (ready) {
+        report('');
+        return;
+    }
+    if (starting) {
+        return;
+    }
+    starting = true;
+    failed = false;
+
+    later(function () {
+        try {
+            wearengine = typeof requireModule === 'function' ? requireModule('@system.wearengine') : null;
+        } catch (e) {
+            wearengine = null;
+        }
+        var version = 0;
+        if (wearengine && wearengine.getWearEngineVersion) {
+            try {
+                wearengine.getWearEngineVersion({
+                    sdkVersion: '3',
+                    complete: function (text) {
+                        var parts = String(text || '').split('.');
+                        version = parseInt(parts[parts.length - 1], 10) || 0;
+                    }
+                });
+            } catch (e2) {
+                // Keep version = 0 fallback.
+            }
+        }
+        later(function () {
+            if (wearengine && wearengine.setPackageName) {
+                try {
+                    wearengine.setPackageName({ appName: phonePackage, complete: noop, fail: noop });
+                    wearengine.setFingerprint({ appName: phonePackage, appCert: phoneFingerprint, complete: noop, fail: noop });
+                } catch (e3) {
+                    report('pkg err');
+                }
+            }
+            later(function () {
+                api = version >= 401 && wearengine ? wearengine : (typeof FeatureAbility !== 'undefined' ? FeatureAbility : wearengine);
+                if (!api || !api.subscribeMsg) {
+                    giveUp(report, 'no P2P API');
+                    return;
+                }
+                try {
+                    api.subscribeMsg({
+                        success: receive,
+                        fail: function () {
+                            report('sub fail');
+                        }
+                    });
+                } catch (e4) {
+                    giveUp(report, 'sub err');
+                    return;
+                }
+                ready = true;
+                starting = false;
+                var pending = queue;
+                queue = [];
+                for (var i = 0; i < pending.length; i++) {
+                    deliver(pending[i]);
+                }
+                report('');
+            });
+        });
+    });
+}
+
+function send(message, done) {
+    if (ready) {
+        deliver({ message: message, done: done });
+    } else if (failed) {
+        if (done) done(false, 'not ready');
+    } else {
+        queue.push({ message: message, done: done });
+    }
+}
+
+function isReady() {
+    return ready;
+}
+
+export default {
+    configure: configure,
+    start: start,
+    isReady: isReady,
+    listen: function (fn) { msgListener = fn; },
+    listenFile: function (fn) { fileListener = fn; },
+    send: send,
     DEFAULT_PHONE_PACKAGE: DEFAULT_PHONE_PACKAGE,
     DEFAULT_PHONE_FINGERPRINT: DEFAULT_PHONE_FINGERPRINT,
     MAX_PAYLOAD_BYTES: MAX_PAYLOAD_BYTES

@@ -88,3 +88,8 @@ bugreport-*.zip
 *-rfcomm.tsv
 jadx-out/
 .claude/
+dist-apks/
+dist-watch/
+signing/
+*.p7b
+*.csr

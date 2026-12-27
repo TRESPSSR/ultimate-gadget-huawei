@@ -22,6 +22,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.net.Uri
 import android.os.Bundle
+import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -95,6 +96,7 @@ class HuaweiMapManagementActivity : AppCompatActivity() {
 
     private var items by mutableStateOf<List<MapItem>>(emptyList())
     private var loaded by mutableStateOf(false)
+    private var freeSpaceRaw by mutableStateOf<Long?>(null)
     private var routes by mutableStateOf<List<SavedRoute>>(emptyList())
 
     private val mapListReceiver = object : BroadcastReceiver() {
@@ -108,6 +110,28 @@ class HuaweiMapManagementActivity : AppCompatActivity() {
             }
             items = list
             loaded = true
+        }
+    }
+
+    private val freeSpaceReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val raw = intent.getLongExtra(HuaweiP2PMapkitService.EXTRA_FREE_SPACE_BYTES, -1L)
+            if (raw >= 0L) {
+                freeSpaceRaw = raw
+            }
+        }
+    }
+
+    private val pickOfflineMapBin = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        val d = device
+        if (uri != null && d != null) {
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) { /* some providers don't grant persistable */ }
+            startActivity(
+                nodomain.freeyourgadget.gadgetbridge.activities.ultimate.install.UltimateInstallActivity
+                    .forUri(this, uri, d),
+            )
         }
     }
 
@@ -133,8 +157,12 @@ class HuaweiMapManagementActivity : AppCompatActivity() {
                 DisposableEffect(Unit) {
                     val lbm = LocalBroadcastManager.getInstance(this@HuaweiMapManagementActivity)
                     lbm.registerReceiver(mapListReceiver, IntentFilter(HuaweiP2PMapkitService.ACTION_MAP_LIST))
+                    lbm.registerReceiver(freeSpaceReceiver, IntentFilter(HuaweiP2PMapkitService.ACTION_FREE_SPACE))
                     requestMaps()
-                    onDispose { lbm.unregisterReceiver(mapListReceiver) }
+                    onDispose {
+                        lbm.unregisterReceiver(mapListReceiver)
+                        lbm.unregisterReceiver(freeSpaceReceiver)
+                    }
                 }
                 MapRouteScreen()
             }
@@ -285,38 +313,90 @@ class HuaweiMapManagementActivity : AppCompatActivity() {
         }
     }
 
+    private fun formatFreeSpace(raw: Long): String = when {
+        raw >= 10_000_000L -> Formatter.formatShortFileSize(this, raw)
+        raw > 0L -> "$raw MB"
+        else -> "0 MB"
+    }
+
     @Composable
     private fun MapsTab(onDelete: (MapItem) -> Unit) {
         val palette = LocalUltimatePalette.current
-        if (items.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                Text(
-                    if (!loaded) getString(R.string.huawei_offline_maps_loading)
-                    else if (device?.isInitialized != true) getString(R.string.huawei_offline_maps_not_connected)
-                    else getString(R.string.huawei_offline_maps_none),
-                    color = palette.onSurfaceVariant,
-                )
-            }
-            return
-        }
         LazyColumn(
             Modifier.fillMaxSize().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            items(items) { item ->
+            item(key = "storage_and_install") {
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .background(palette.surfaceContainer, RoundedCornerShape(16.dp))
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(regionName(item.mapId), style = MaterialTheme.typography.titleMedium, color = palette.onSurface)
-                        Text("${typeName(item.mapType)} · v${item.version}", style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant)
+                        Text(
+                            getString(R.string.huawei_offline_maps_free_space_label),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.onSurfaceVariant,
+                        )
+                        Text(
+                            freeSpaceRaw?.let { formatFreeSpace(it) }
+                                ?: if (device?.isInitialized == true) "—"
+                                else getString(R.string.huawei_offline_maps_not_connected),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.onSurface,
+                        )
                     }
-                    IconButton(onClick = { onDelete(item) }) {
-                        Icon(Icons.Filled.Delete, contentDescription = getString(R.string.huawei_offline_maps_delete), tint = palette.error)
+                    Box(
+                        Modifier
+                            .background(
+                                if (device?.isInitialized == true) palette.primary else palette.surfaceHigh,
+                                RoundedCornerShape(12.dp),
+                            )
+                            .clickable(enabled = device?.isInitialized == true) {
+                                pickOfflineMapBin.launch(arrayOf("*/*"))
+                            }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            getString(R.string.huawei_offline_maps_install_bin),
+                            color = if (device?.isInitialized == true) palette.onPrimary else palette.onSurfaceVariant,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+            }
+            if (items.isEmpty()) {
+                item(key = "maps_empty") {
+                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            if (!loaded) getString(R.string.huawei_offline_maps_loading)
+                            else if (device?.isInitialized != true) getString(R.string.huawei_offline_maps_not_connected)
+                            else getString(R.string.huawei_offline_maps_none),
+                            color = palette.onSurfaceVariant,
+                        )
+                    }
+                }
+            } else {
+                items(items, key = { "${it.mapId}:${it.mapType}" }) { item ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(palette.surfaceContainer, RoundedCornerShape(16.dp))
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(regionName(item.mapId), style = MaterialTheme.typography.titleMedium, color = palette.onSurface)
+                            Text("${typeName(item.mapType)} · v${item.version}", style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant)
+                        }
+                        IconButton(onClick = { onDelete(item) }) {
+                            Icon(Icons.Filled.Delete, contentDescription = getString(R.string.huawei_offline_maps_delete), tint = palette.error)
+                        }
                     }
                 }
             }

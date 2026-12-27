@@ -1,0 +1,77 @@
+.root {
+    width: 466px;
+    height: 466px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+}
+.row-top {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: center;
+}
+.clock {
+    font-size: 44px;
+}
+.zulu {
+    font-size: 20px;
+    margin-left: 10px;
+    margin-bottom: 6px;
+}
+.mgrs {
+    font-size: 26px;
+    margin-top: 8px;
+}
+.coord {
+    font-size: 18px;
+    margin-top: 2px;
+}
+.pills {
+    flex-direction: row;
+    justify-content: center;
+    margin-top: 8px;
+}
+.pill {
+    font-size: 17px;
+    margin-left: 10px;
+    margin-right: 10px;
+}
+.btn-row {
+    flex-direction: row;
+    justify-content: center;
+    margin-top: 10px;
+}
+.btn-main {
+    width: 150px;
+    height: 52px;
+    border-radius: 26px;
+    background-color: #1f5c34;
+    color: #e8ffe8;
+    font-size: 22px;
+    margin-right: 8px;
+}
+.btn-warn {
+    width: 150px;
+    height: 52px;
+    border-radius: 26px;
+    background-color: #6b470c;
+    color: #ffe09e;
+    font-size: 20px;
+    margin-left: 8px;
+}
+.btn-sub {
+    width: 145px;
+    height: 46px;
+    border-radius: 23px;
+    background-color: #1c2920;
+    color: #d6eadc;
+    font-size: 19px;
+    margin-left: 6px;
+    margin-right: 6px;
+}
+.status {
+    font-size: 16px;
+    color: #7ea38a;
+    margin-top: 8px;
+}

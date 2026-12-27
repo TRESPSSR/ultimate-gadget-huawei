@@ -1,0 +1,28 @@
+.root {
+    width: 466px;
+    height: 466px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+.title { font-size: 30px; }
+.big { font-size: 46px; margin-top: 8px; }
+.sub { font-size: 26px; margin-top: 4px; }
+.meta { font-size: 18px; color: #9cb8a4; margin-top: 8px; }
+.bar { flex-direction: row; justify-content: center; margin-top: 10px; }
+.btn {
+    width: 120px; height: 48px; border-radius: 24px;
+    background-color: #1f3024; color: #e2f5e7; font-size: 19px;
+    margin-left: 6px; margin-right: 6px;
+}
+.btn-warn {
+    width: 120px; height: 48px; border-radius: 24px;
+    background-color: #6b470c; color: #ffe09e; font-size: 19px;
+    margin-left: 6px; margin-right: 6px;
+}
+.btn-del {
+    width: 120px; height: 48px; border-radius: 24px;
+    background-color: #5a1d1d; color: #ffb4b4; font-size: 19px;
+    margin-left: 6px; margin-right: 6px;
+}

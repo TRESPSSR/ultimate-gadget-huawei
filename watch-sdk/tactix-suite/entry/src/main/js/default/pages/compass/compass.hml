@@ -1,0 +1,12 @@
+<div class="root" style="background-color: {{nvg ? '#120303' : '#0b120d'}};">
+    <text class="label">HEADING</text>
+    <text class="heading" style="color: {{nvg ? '#ff5544' : '#4cff82'}};">{{headingText}}</text>
+    <text class="cardinal">{{cardinalText}}</text>
+    <text class="row">{{baroText}}</text>
+    <text class="row">{{sunText}}</text>
+    <text class="row">{{dawnText}}</text>
+    <text class="row">{{moonText}}</text>
+    <div class="bar">
+        <input type="button" value="BACK" class="btn" onclick="goBack" />
+    </div>
+</div>

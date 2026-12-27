@@ -114,3 +114,18 @@ Endpoints:
 - `POST /v1/p2p/ping`
 - `POST /v1/p2p/file`
 - `POST /v1/apps/install?method=standard|devassist`
+
+## 6. Tactix & AlpineQuest Suite + Headless CLI Signing
+
+Open **Tactix & AlpineQuest** on the watch screen inside UltimateGadget to sync custom offline AlpineQuest `.aqm` (`FLATPACK1`), `.mbtiles`, or `.sqlitedb` raster tiles, GPX/KML waypoints, and tracks to the standalone `watch-sdk/tactix-suite/` Lite Wearable app.
+
+- **Headless builds (no DevEco Studio needed):** `.github/workflows/watch-app.yml` compiles `tactix-suite` and `sample-app` with OpenHarmony API 9 (`ace-loader` + `restool` + `haptobin_tool.jar`) and uploads `watch-bins` + `hap-sign-tool.jar`.
+- **One-time signing kit (kept outside git under `~/.huawei-signing/`):**
+  ```bash
+  bash watch-sdk/tools/init-watch-signing.sh
+  ```
+- **Local `-inForm bin` signing + wireless install:**
+  ```bash
+  bash watch-sdk/tools/sign-watch-bin.sh dist-watch/tactix-suite-unsigned.bin --install
+  ```
+- **AlpineQuest interop:** Waypoints and watch-recorded GPX tracks launch straight into `psyberia.alpinequest.full` via `net.psyberia.intent.action.DISPLAY_LOCATION` / `ACTION_VIEW` GPX intents.

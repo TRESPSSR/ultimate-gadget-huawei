@@ -6105,4 +6105,11 @@
     <string name="ult_huawei_pick_hwt_overwrite">Pick .hwt &amp; Overwrite</string>
     <string name="ult_huawei_copy">Copy</string>
     <string name="ult_huawei_copied">Copied to clipboard</string>
+    <string name="huawei_offline_maps_free_space_label">Watch free space</string>
+    <string name="huawei_offline_maps_install_bin">Install .bin</string>
+    <string name="ult_tactix_title">Tactix &amp; AlpineQuest</string>
+    <string name="ult_tactix_sub">Offline .aqm/.mbtiles watch tiles, GPX/KML sync &amp; MGRS waypoints</string>
+    <string name="ult_tactix_tab_map">Map Sync</string>
+    <string name="ult_tactix_tab_alpine">AlpineQuest</string>
+    <string name="ult_tactix_tab_link">Watch Link</string>
 </resources>

@@ -1,0 +1,103 @@
+name: Watch App (.bin)
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: "Watch app bundleName override (default: com.trespssr.tactix)"
+        required: false
+        default: "com.trespssr.tactix"
+  push:
+    branches: [master]
+    paths:
+      - "watch-sdk/**"
+      - ".github/workflows/watch-app.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: watch-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-watch-bins:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 16
+
+      - name: Cache OpenHarmony API 9 Lite Wearable SDK
+        id: ohos_cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.ohos-sdk/9
+          key: ohos-api9-lite-v1
+
+      - name: Download & extract OpenHarmony API 9 SDK (js + toolchains)
+        if: steps.ohos_cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          SDK_DIR="$HOME/.ohos-sdk/9"
+          mkdir -p "$SDK_DIR" "$RUNNER_TEMP/ohos"
+          echo "Downloading OpenHarmony 3.2 Release SDK..."
+          curl -fSL --retry 3 -o "$RUNNER_TEMP/ohos/sdk.tar.gz" \
+            "https://repo.huaweicloud.com/openharmony/os/3.2-Release/ohos-sdk-windows_linux-public.tar.gz"
+          tar -xzf "$RUNNER_TEMP/ohos/sdk.tar.gz" -C "$RUNNER_TEMP/ohos" \
+            "ohos-sdk/linux/js-linux-x64-3.2.12.5-Release.zip" \
+            "ohos-sdk/linux/toolchains-linux-x64-3.2.12.5-Release.zip" 2>/dev/null \
+            || tar -xzf "$RUNNER_TEMP/ohos/sdk.tar.gz" -C "$RUNNER_TEMP/ohos" --wildcards '*/linux/js-*.zip' '*/linux/toolchains-*.zip'
+          JS_ZIP="$(find "$RUNNER_TEMP/ohos" -name 'js-*.zip' | head -n 1)"
+          TC_ZIP="$(find "$RUNNER_TEMP/ohos" -name 'toolchains-*.zip' | head -n 1)"
+          [ -n "$JS_ZIP" ] && [ -n "$TC_ZIP" ]
+          unzip -q "$JS_ZIP" -d "$SDK_DIR"
+          unzip -q "$TC_ZIP" -d "$SDK_DIR"
+          rm -rf "$RUNNER_TEMP/ohos"
+          ls -la "$SDK_DIR" "$SDK_DIR/js/build-tools" "$SDK_DIR/toolchains"
+          if [ ! -d "$SDK_DIR/js/build-tools/ace-loader/node_modules" ]; then
+            (cd "$SDK_DIR/js/build-tools/ace-loader" && npm install --no-audit --no-fund)
+          fi
+
+      - name: Build tactix-suite and sample-app unsigned .bin
+        env:
+          TACTIX_BUNDLE_ID: ${{ github.event.inputs.bundle_id || 'com.trespssr.tactix' }}
+          OHOS_SDK: ${{ env.HOME }}/.ohos-sdk/9
+          SKIP_SIGN: "1"
+        run: |
+          set -euo pipefail
+          mkdir -p dist-watch signing-tools
+          bash watch-sdk/tools/build-watch-app.sh watch-sdk/tactix-suite debug
+          unset TACTIX_BUNDLE_ID
+          bash watch-sdk/tools/build-watch-app.sh watch-sdk/sample-app debug
+          HAPSIGN="$(find "$OHOS_SDK/toolchains" -name hap-sign-tool.jar -type f | head -n 1)"
+          cp "$HAPSIGN" signing-tools/hap-sign-tool.jar
+          ls -lh dist-watch/ signing-tools/
+          python3 watch-sdk/tools/check-watch-bin.py dist-watch/tactix-suite-unsigned.bin || true
+          python3 watch-sdk/tools/check-watch-bin.py dist-watch/sample-app-unsigned.bin || true
+
+      - name: Upload watch .bin artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: watch-bins
+          path: dist-watch/*.bin
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload hap-sign-tool.jar for local signing
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: watch-signing-tools
+          path: signing-tools/hap-sign-tool.jar
+          if-no-files-found: error
+          retention-days: 30

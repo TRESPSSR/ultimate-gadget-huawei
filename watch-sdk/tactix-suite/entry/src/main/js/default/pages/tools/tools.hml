@@ -1,0 +1,12 @@
+<div class="root" style="background-color: {{bgColor}};">
+    <text class="title" style="color: {{lightMode > 0 ? '#111111' : '#4cff82'}};">{{modeTitle}}</text>
+    <text class="row" style="color: {{lightMode > 0 ? '#222222' : '#d8f0df'}};">{{mgrsText}}</text>
+    <text class="row" style="color: {{lightMode > 0 ? '#222222' : '#b4cfb9'}};">{{utmText}}</text>
+    <text class="diag" style="color: {{lightMode > 0 ? '#222222' : '#7ea38a'}};">{{diagGps}}</text>
+    <text class="diag" style="color: {{lightMode > 0 ? '#222222' : '#7ea38a'}};">{{diagSensors}}</text>
+    <text class="diag" style="color: {{lightMode > 0 ? '#222222' : '#7ea38a'}};">{{diagFile}}</text>
+    <div class="bar">
+        <input type="button" value="TORCH" class="btn" onclick="cycleTorch" />
+        <input type="button" value="BACK" class="btn" onclick="goBack" />
+    </div>
+</div>

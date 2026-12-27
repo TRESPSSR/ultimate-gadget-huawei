@@ -175,6 +175,15 @@ android {
                 keyPassword System.getProperty("nightly_key_password")
             }
         }
+        // Persistent debug signing for personal CI builds so APKs update in-place without wiping pairing.
+        ugDebug {
+            if (System.getenv("UG_DEBUG_KEYSTORE_FILE") != null) {
+                storeFile file(System.getenv("UG_DEBUG_KEYSTORE_FILE"))
+                storePassword System.getenv("UG_DEBUG_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("UG_DEBUG_KEY_ALIAS")
+                keyPassword System.getenv("UG_DEBUG_KEY_PASSWORD")
+            }
+        }
         // UltimateGadget release signing, driven by env vars set by the release CI
         // (see .github/workflows/release.yml). Absent locally -> release falls back to debug.
         release {
@@ -245,6 +254,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (System.getenv("UG_DEBUG_KEYSTORE_FILE") != null) {
+                signingConfig = signingConfigs.ugDebug
+            }
+        }
         //debug {
         //    minifyEnabled true
         //    proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"

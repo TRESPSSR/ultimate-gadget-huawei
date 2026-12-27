@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.NetworkPing
 import androidx.compose.material.icons.filled.Refresh
@@ -270,6 +271,9 @@ private fun HuaweiDevStudioScreen(device: GBDevice, onBack: () -> Unit) {
                     }
                 },
                 actions = {
+                    IconButton(onClick = { context.startActivity(UltimateTactixActivity.intent(context, device)) }) {
+                        Icon(Icons.Filled.Explore, contentDescription = stringResource(R.string.ult_tactix_title))
+                    }
                     IconButton(onClick = {
                         stateTick++
                         appsTick++

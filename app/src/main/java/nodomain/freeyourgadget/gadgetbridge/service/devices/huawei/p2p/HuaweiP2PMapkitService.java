@@ -39,6 +39,10 @@ public class HuaweiP2PMapkitService extends HuaweiBaseP2PService {
     public static final String EXTRA_MAP_TYPES = "map_types";   // int[] (0 regular, 1 contour, 2 global)
     public static final String EXTRA_MAP_VERSIONS = "map_versions"; // int[]
 
+    /** Broadcast with the free storage space reported by the watch's mapkit service. */
+    public static final String ACTION_FREE_SPACE = "nodomain.freeyourgadget.gadgetbridge.huawei.action.OFFLINE_MAP_FREE_SPACE";
+    public static final String EXTRA_FREE_SPACE_BYTES = "free_space_bytes";
+
     public HuaweiP2PMapkitService(HuaweiP2PManager manager) {
         super(manager);
         LOG.info("HuaweiP2PMapkitService");
@@ -397,8 +401,9 @@ public class HuaweiP2PMapkitService extends HuaweiBaseP2PService {
         LocalBroadcastManager.getInstance(context).sendBroadcast(intent);
     }
 
-    /** Ask the watch for the list of stored offline maps. Result arrives via {@link #ACTION_MAP_LIST}. */
+    /** Ask the watch for free storage and the list of stored offline maps. */
     public void requestMapList() {
+        queryFreeSpace();
         queryUploadedMaps();
     }
 
@@ -458,9 +463,17 @@ public class HuaweiP2PMapkitService extends HuaweiBaseP2PService {
         LOG.info("HuaweiP2PMapkitService handleData type: {} TLV: {}", type, tlv);
         try {
             switch (type) {
-                case 1: // free space
-                    LOG.info("Device free space: {}", tlv.getAsLong(0x01));
+                case 1: { // free space
+                    long freeSpace = tlv.getAsLong(0x01);
+                    LOG.info("Device free space: {}", freeSpace);
+                    Context context = manager.getSupportProvider().getContext();
+                    if (context != null) {
+                        Intent intent = new Intent(ACTION_FREE_SPACE);
+                        intent.putExtra(EXTRA_FREE_SPACE_BYTES, freeSpace);
+                        LocalBroadcastManager.getInstance(context).sendBroadcast(intent);
+                    }
                     break;
+                }
                 case 2: // unknown - maybe setup or capabilities
                     handleSetupResponse(tlv);
                     break;
