@@ -42,7 +42,8 @@ public class HuaweiP2PCustomAppBridgeTest {
     public void testSanitizeFileNameBlocksTraversalAndSeparators() {
         Assert.assertEquals("hello.bin", HuaweiP2PCustomAppBridge.sanitizeFileName("/tmp/dir/hello.bin"));
         Assert.assertEquals("data.json", HuaweiP2PCustomAppBridge.sanitizeFileName("C:\\temp\\data.json"));
-        Assert.assertEquals("_evil.bin", HuaweiP2PCustomAppBridge.sanitizeFileName("../evil.bin"));
+        Assert.assertEquals("evil.bin", HuaweiP2PCustomAppBridge.sanitizeFileName("../evil.bin"));
+        Assert.assertEquals("_evil.bin", HuaweiP2PCustomAppBridge.sanitizeFileName("..evil.bin"));
         Assert.assertEquals("file.bin", HuaweiP2PCustomAppBridge.sanitizeFileName(null));
         Assert.assertEquals("file.bin", HuaweiP2PCustomAppBridge.sanitizeFileName("   "));
         Assert.assertEquals("my_file_1.bin", HuaweiP2PCustomAppBridge.sanitizeFileName("my file:1.bin"));

@@ -53,7 +53,12 @@ object HuaweiStoreCatalog {
             return relTrimmed
         }
         return try {
-            URI.create(baseUrl.trim()).resolve(relTrimmed).toString()
+            val resolved = URI.create(baseUrl.trim()).resolve(relTrimmed).toString()
+            if (resolved.startsWith("file:/") && !resolved.startsWith("file:///")) {
+                "file:///" + resolved.removePrefix("file:/")
+            } else {
+                resolved
+            }
         } catch (_: Exception) {
             relTrimmed
         }
