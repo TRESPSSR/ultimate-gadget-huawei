@@ -1912,6 +1912,8 @@ public class DeviceConfig {
             // auth path; -1 means the watch omitted it. Observed from the pairing capture.
             public int honorPairType = -1;
             public byte[] responseNonce;
+            public String watchUdid;
+            public String negotiationMac;
 
             public Response(ParamsProvider paramsProvider) {
                 super(paramsProvider);
@@ -1942,6 +1944,35 @@ public class DeviceConfig {
                     this.authType = (int)this.tlv.getByte(0x7F);
                 if (this.tlv.contains(0x03))
                     this.responseNonce = this.tlv.getBytes(0x03);
+                if (this.tlv.contains(0x05)) {
+                    byte[] rawUdid = this.tlv.getBytes(0x05);
+                    String decoded = decodeTrimmedAscii(rawUdid);
+                    if (decoded != null && (rawUdid.length == 64 || decoded.length() == 64)) {
+                        this.watchUdid = decoded;
+                    }
+                }
+                if (this.tlv.contains(0x09)) {
+                    this.negotiationMac = decodeTrimmedAscii(this.tlv.getBytes(0x09));
+                }
+            }
+
+            private static String decodeTrimmedAscii(byte[] raw) {
+                if (raw == null || raw.length == 0) {
+                    return null;
+                }
+                StringBuilder sb = new StringBuilder(raw.length);
+                for (byte b : raw) {
+                    if (b == 0) {
+                        continue;
+                    }
+                    int ch = b & 0xFF;
+                    if (ch < 0x20 || ch > 0x7E) {
+                        return null;
+                    }
+                    sb.append((char) ch);
+                }
+                String trimmed = sb.toString().trim();
+                return trimmed.isEmpty() ? null : trimmed;
             }
         }
     }

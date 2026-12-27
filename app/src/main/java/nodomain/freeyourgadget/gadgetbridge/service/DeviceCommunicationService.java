@@ -49,21 +49,34 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.core.app.ServiceCompat;
 import androidx.core.content.ContextCompat;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
+import kotlin.Unit;
+import kotlin.jvm.functions.Function3;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
@@ -78,9 +91,19 @@ import nodomain.freeyourgadget.gadgetbridge.GBException;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.HeartRateUtils;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiState;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.dev.HuaweiCustomAppRegistry;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.dev.HuaweiDevEvents;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.dev.HuaweiLocalBridgeDelegate;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.dev.HuaweiPlayBridge;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.BluetoothConnectReceiver;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.BLEScanService;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.HuaweiBRSupport;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.HuaweiLESupport;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.HuaweiSupportProvider;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.HuaweiP2PCustomAppBridge;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.HuaweiP2PDevAssistApp;
 import nodomain.freeyourgadget.gadgetbridge.service.receivers.AutoConnectIntervalReceiver;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs;
@@ -368,6 +391,18 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         localFilter.addAction(BLEScanService.EVENT_DEVICE_FOUND);
         //noinspection deprecation
         LocalBroadcastManager.getInstance(this).registerReceiver(mReceiver, localFilter);
+
+        IntentFilter huaweiDevFilter = new IntentFilter();
+        huaweiDevFilter.addAction(HuaweiDevEvents.CMD_DEV_ASSIST_INSTALL);
+        huaweiDevFilter.addAction(HuaweiDevEvents.CMD_DEV_ASSIST_UNINSTALL);
+        huaweiDevFilter.addAction(HuaweiDevEvents.CMD_STANDARD_APP_INSTALL);
+        huaweiDevFilter.addAction(HuaweiDevEvents.CMD_STANDARD_APP_UNINSTALL);
+        huaweiDevFilter.addAction(HuaweiDevEvents.CMD_WATCHFACE_OVERWRITE_INSTALL);
+        huaweiDevFilter.addAction(HuaweiDevEvents.CMD_P2P_SEND);
+        huaweiDevFilter.addAction(HuaweiDevEvents.CMD_P2P_PING);
+        huaweiDevFilter.addAction(HuaweiDevEvents.CMD_P2P_SEND_FILE);
+        huaweiDevFilter.addAction(HuaweiDevEvents.CMD_LOCAL_SERVER_REFRESH);
+        LocalBroadcastManager.getInstance(this).registerReceiver(huaweiDevInternalReceiver, huaweiDevFilter);
     }
 
     private void registerExternalReceivers() {
@@ -381,6 +416,12 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         bluetoothCommandFilter.addAction(API_LEGACY_COMMAND_BLUETOOTH_CONNECT);
         bluetoothCommandFilter.addAction(API_LEGACY_COMMAND_BLUETOOTH_DISCONNECT);
         ContextCompat.registerReceiver(this, bluetoothCommandReceiver, bluetoothCommandFilter, ContextCompat.RECEIVER_EXPORTED);
+
+        IntentFilter huaweiP2PFilter = new IntentFilter();
+        huaweiP2PFilter.addAction(HuaweiDevEvents.ACTION_EXT_P2P_SEND);
+        huaweiP2PFilter.addAction(HuaweiDevEvents.ACTION_EXT_P2P_PING);
+        huaweiP2PFilter.addAction(HuaweiDevEvents.ACTION_EXT_P2P_SEND_FILE);
+        ContextCompat.registerReceiver(this, huaweiP2PExternalReceiver, huaweiP2PFilter, ContextCompat.RECEIVER_EXPORTED);
 
         deviceReceiversManager.registerReceivers();
     }
@@ -404,6 +445,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
 
         startForeground();
         updateReceiversState();
+        refreshHuaweiLocalServer();
         if (reconnectViaScan || anyDeviceRequiresScanReconnect()) {
             scanAllDevices();
 
@@ -1079,6 +1121,8 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         super.onDestroy();
 
         LocalBroadcastManager.getInstance(this).unregisterReceiver(mReceiver);
+        LocalBroadcastManager.getInstance(this).unregisterReceiver(huaweiDevInternalReceiver);
+        HuaweiPlayBridge.stopLocalServer();
         deviceReceiversManager.onDestroy();
 
         unregisterReceiver(mBlueToothConnectReceiver);
@@ -1098,7 +1142,392 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         GB.removeNotification(GB.NOTIFICATION_ID, this); // need to do this because the updated notification won't be cancelled when service stops
 
         unregisterReceiver(bluetoothCommandReceiver);
+        unregisterReceiver(huaweiP2PExternalReceiver);
     }
+
+    @Nullable
+    private HuaweiSupportProvider findHuaweiSupportProvider(@Nullable String deviceAddress) {
+        HuaweiSupportProvider fallback = null;
+        for (DeviceStruct struct : deviceStructs) {
+            DeviceSupport support = struct.getDeviceSupport();
+            HuaweiSupportProvider sp = null;
+            if (support instanceof HuaweiBRSupport) {
+                sp = ((HuaweiBRSupport) support).getSupportProvider();
+            } else if (support instanceof HuaweiLESupport) {
+                sp = ((HuaweiLESupport) support).getSupportProvider();
+            }
+            if (sp == null) {
+                continue;
+            }
+            GBDevice dev = struct.getDevice();
+            if (deviceAddress != null && !deviceAddress.isEmpty() && dev != null && deviceAddress.equalsIgnoreCase(dev.getAddress())) {
+                return sp;
+            }
+            if (fallback == null || (dev != null && dev.isInitialized())) {
+                fallback = sp;
+            }
+        }
+        return fallback;
+    }
+
+    private final BroadcastReceiver huaweiDevInternalReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            String action = intent.getAction();
+            if (action == null) {
+                return;
+            }
+            if (HuaweiDevEvents.CMD_LOCAL_SERVER_REFRESH.equals(action)) {
+                refreshHuaweiLocalServer();
+                return;
+            }
+            String deviceAddress = intent.getStringExtra(HuaweiDevEvents.EXTRA_DEVICE_ADDRESS);
+            HuaweiSupportProvider sp = findHuaweiSupportProvider(deviceAddress);
+            if (sp == null) {
+                HuaweiDevEvents.emitDevAssistStatus(context, deviceAddress, "", -1, 0, "ERROR", "No connected Huawei watch found");
+                return;
+            }
+            switch (action) {
+                case HuaweiDevEvents.CMD_DEV_ASSIST_INSTALL: {
+                    HuaweiP2PDevAssistApp devAssist = sp.getHuaweiP2PDevAssistApp();
+                    if (devAssist == null) {
+                        HuaweiDevEvents.emitDevAssistStatus(context, deviceAddress, "", -1, 0, "ERROR", "DevEco P2P service is not registered yet (reconnect watch)");
+                        return;
+                    }
+                    String uriStr = intent.getStringExtra(HuaweiDevEvents.EXTRA_FILE_URI);
+                    String pathStr = intent.getStringExtra(HuaweiDevEvents.EXTRA_FILE_PATH);
+                    Uri uri = uriStr != null && !uriStr.isEmpty() ? Uri.parse(uriStr)
+                            : (pathStr != null && !pathStr.isEmpty() ? Uri.fromFile(new File(pathStr)) : null);
+                    if (uri != null) {
+                        devAssist.installDevApp(uri);
+                    }
+                    break;
+                }
+                case HuaweiDevEvents.CMD_DEV_ASSIST_UNINSTALL: {
+                    HuaweiP2PDevAssistApp devAssist = sp.getHuaweiP2PDevAssistApp();
+                    String pkg = intent.getStringExtra(HuaweiDevEvents.EXTRA_PACKAGE_NAME);
+                    if (devAssist == null) {
+                        HuaweiDevEvents.emitDevAssistStatus(context, deviceAddress, pkg, -1, 0, "ERROR", "DevEco P2P service is not registered yet");
+                        return;
+                    }
+                    devAssist.uninstallDevApp(pkg);
+                    break;
+                }
+                case HuaweiDevEvents.CMD_STANDARD_APP_INSTALL: {
+                    String uriStr = intent.getStringExtra(HuaweiDevEvents.EXTRA_FILE_URI);
+                    if (uriStr != null && !uriStr.isEmpty()) {
+                        sp.onInstallApp(Uri.parse(uriStr), new Bundle());
+                    }
+                    break;
+                }
+                case HuaweiDevEvents.CMD_STANDARD_APP_UNINSTALL: {
+                    String pkg = intent.getStringExtra(HuaweiDevEvents.EXTRA_PACKAGE_NAME);
+                    if (pkg != null && !pkg.trim().isEmpty()) {
+                        sp.getHuaweiAppManager().deleteAppByPackageName(pkg.trim());
+                    }
+                    break;
+                }
+                case HuaweiDevEvents.CMD_WATCHFACE_OVERWRITE_INSTALL: {
+                    String uriStr = intent.getStringExtra(HuaweiDevEvents.EXTRA_FILE_URI);
+                    String overwrite = intent.getStringExtra(HuaweiDevEvents.EXTRA_WATCHFACE_OVERWRITE_NAME);
+                    if (uriStr != null && !uriStr.isEmpty()) {
+                        Bundle opts = new Bundle();
+                        if (overwrite != null && !overwrite.trim().isEmpty()) {
+                            opts.putString(HuaweiDevEvents.EXTRA_WATCHFACE_OVERWRITE_NAME, overwrite.trim());
+                        }
+                        sp.onInstallApp(Uri.parse(uriStr), opts);
+                    }
+                    break;
+                }
+                case HuaweiDevEvents.CMD_P2P_SEND: {
+                    HuaweiP2PCustomAppBridge bridge = sp.getHuaweiP2PCustomAppBridge();
+                    String watchPkg = intent.getStringExtra(HuaweiDevEvents.EXTRA_WATCH_PACKAGE);
+                    String watchFp = intent.getStringExtra(HuaweiDevEvents.EXTRA_WATCH_FINGERPRINT);
+                    String phonePkg = intent.getStringExtra(HuaweiDevEvents.EXTRA_PHONE_PACKAGE);
+                    String phoneFp = intent.getStringExtra(HuaweiDevEvents.EXTRA_PHONE_FINGERPRINT);
+                    String requestId = intent.getStringExtra(HuaweiDevEvents.EXTRA_REQUEST_ID);
+                    byte[] payload = intent.getByteArrayExtra(HuaweiDevEvents.EXTRA_DATA_BYTES);
+                    if (payload == null) {
+                        String text = intent.getStringExtra(HuaweiDevEvents.EXTRA_DATA);
+                        payload = text != null ? text.getBytes(StandardCharsets.UTF_8) : new byte[0];
+                    }
+                    bridge.sendMessage(watchPkg, watchFp, phonePkg, phoneFp, payload, requestId, null);
+                    break;
+                }
+                case HuaweiDevEvents.CMD_P2P_PING: {
+                    HuaweiP2PCustomAppBridge bridge = sp.getHuaweiP2PCustomAppBridge();
+                    String watchPkg = intent.getStringExtra(HuaweiDevEvents.EXTRA_WATCH_PACKAGE);
+                    String phonePkg = intent.getStringExtra(HuaweiDevEvents.EXTRA_PHONE_PACKAGE);
+                    String requestId = intent.getStringExtra(HuaweiDevEvents.EXTRA_REQUEST_ID);
+                    bridge.pingApp(watchPkg, phonePkg, requestId, null);
+                    break;
+                }
+                case HuaweiDevEvents.CMD_P2P_SEND_FILE: {
+                    HuaweiP2PCustomAppBridge bridge = sp.getHuaweiP2PCustomAppBridge();
+                    String uriStr = intent.getStringExtra(HuaweiDevEvents.EXTRA_FILE_URI);
+                    String fileName = intent.getStringExtra(HuaweiDevEvents.EXTRA_FILE_NAME);
+                    String watchPkg = intent.getStringExtra(HuaweiDevEvents.EXTRA_WATCH_PACKAGE);
+                    String watchFp = intent.getStringExtra(HuaweiDevEvents.EXTRA_WATCH_FINGERPRINT);
+                    String phonePkg = intent.getStringExtra(HuaweiDevEvents.EXTRA_PHONE_PACKAGE);
+                    String phoneFp = intent.getStringExtra(HuaweiDevEvents.EXTRA_PHONE_FINGERPRINT);
+                    String requestId = intent.getStringExtra(HuaweiDevEvents.EXTRA_REQUEST_ID);
+                    if (uriStr != null && !uriStr.isEmpty()) {
+                        try {
+                            byte[] data = readUriBytesLimited(context, Uri.parse(uriStr), 4 * 1024 * 1024, false);
+                            bridge.sendFile(watchPkg, watchFp, phonePkg, phoneFp, fileName, data, requestId, null);
+                        } catch (IOException e) {
+                            LOG.error("Failed to read P2P send file URI", e);
+                            HuaweiCustomAppRegistry.recordLog(context, deviceAddress, "OUT", "FILE", watchPkg, phonePkg, -1, "Read failed: " + e.getMessage(), 0);
+                        }
+                    }
+                    break;
+                }
+                default:
+                    break;
+            }
+        }
+    };
+
+    private final BroadcastReceiver huaweiP2PExternalReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (!HuaweiCustomAppRegistry.isIntentApiEnabled(context)) {
+                return;
+            }
+            String action = intent.getAction();
+            if (action == null) {
+                return;
+            }
+            String deviceAddress = intent.getStringExtra(HuaweiDevEvents.EXTRA_DEVICE_ADDRESS);
+            HuaweiSupportProvider sp = findHuaweiSupportProvider(deviceAddress);
+            if (sp == null) {
+                LOG.warn("Ignoring external Huawei P2P intent {}: no Huawei watch connected", action);
+                return;
+            }
+            HuaweiP2PCustomAppBridge bridge = sp.getHuaweiP2PCustomAppBridge();
+            String watchPkg = intent.getStringExtra(HuaweiDevEvents.EXTRA_WATCH_PACKAGE);
+            String watchFp = intent.getStringExtra(HuaweiDevEvents.EXTRA_WATCH_FINGERPRINT);
+            String phonePkg = intent.getStringExtra(HuaweiDevEvents.EXTRA_PHONE_PACKAGE);
+            String phoneFp = intent.getStringExtra(HuaweiDevEvents.EXTRA_PHONE_FINGERPRINT);
+            String requestId = intent.getStringExtra(HuaweiDevEvents.EXTRA_REQUEST_ID);
+
+            if (HuaweiDevEvents.ACTION_EXT_P2P_SEND.equals(action)) {
+                byte[] payload = intent.getByteArrayExtra(HuaweiDevEvents.EXTRA_DATA_BYTES);
+                if (payload == null) {
+                    String text = intent.getStringExtra(HuaweiDevEvents.EXTRA_DATA);
+                    payload = text != null ? text.getBytes(StandardCharsets.UTF_8) : new byte[0];
+                }
+                bridge.sendMessage(watchPkg, watchFp, phonePkg, phoneFp, payload, requestId, null);
+            } else if (HuaweiDevEvents.ACTION_EXT_P2P_PING.equals(action)) {
+                bridge.pingApp(watchPkg, phonePkg, requestId, null);
+            } else if (HuaweiDevEvents.ACTION_EXT_P2P_SEND_FILE.equals(action)) {
+                String fileName = intent.getStringExtra(HuaweiDevEvents.EXTRA_FILE_NAME);
+                byte[] data = intent.getByteArrayExtra(HuaweiDevEvents.EXTRA_DATA_BYTES);
+                String uriStr = intent.getStringExtra(HuaweiDevEvents.EXTRA_FILE_URI);
+                if (data == null && uriStr != null && !uriStr.isEmpty()) {
+                    try {
+                        data = readUriBytesLimited(context, Uri.parse(uriStr), 4 * 1024 * 1024, true);
+                    } catch (IOException e) {
+                        LOG.warn("Rejected external P2P file URI: {}", e.getMessage());
+                        return;
+                    }
+                }
+                if (data != null) {
+                    bridge.sendFile(watchPkg, watchFp, phonePkg, phoneFp, fileName, data, requestId, null);
+                }
+            }
+        }
+    };
+
+    private static byte[] readUriBytesLimited(Context context, Uri uri, int maxBytes, boolean blockPrivateDataDir) throws IOException {
+        if (blockPrivateDataDir && "file".equalsIgnoreCase(uri.getScheme())) {
+            String path = uri.getPath();
+            if (path == null) {
+                throw new IOException("Invalid file URI");
+            }
+            String canonical = new File(path).getCanonicalPath();
+            String dataDir = new File(context.getApplicationInfo().dataDir).getCanonicalPath();
+            if (canonical.startsWith(dataDir)) {
+                throw new IOException("Refusing access to private app data directory");
+            }
+        }
+        try (InputStream in = context.getContentResolver().openInputStream(uri);
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            if (in == null) {
+                throw new IOException("Cannot open URI stream");
+            }
+            byte[] buf = new byte[4096];
+            int total = 0;
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                total += n;
+                if (total > maxBytes) {
+                    throw new IOException("File exceeds " + maxBytes + " bytes limit");
+                }
+                out.write(buf, 0, n);
+            }
+            return out.toByteArray();
+        }
+    }
+
+    private void refreshHuaweiLocalServer() {
+        int port = HuaweiCustomAppRegistry.getLocalServerPort(this);
+        if (!HuaweiPlayBridge.isNetworkSupported()) {
+            HuaweiDevEvents.emitLocalServerStatus(this, false, port, "Available in Play flavor only");
+            return;
+        }
+        if (HuaweiCustomAppRegistry.isLocalServerEnabled(this)) {
+            String token = HuaweiCustomAppRegistry.getOrCreateLocalServerToken(this);
+            boolean ok = HuaweiPlayBridge.startLocalServer(port, token, huaweiLocalBridgeDelegate);
+            HuaweiDevEvents.emitLocalServerStatus(this, ok, port,
+                    ok ? "Listening on 127.0.0.1:" + port : "Failed to bind 127.0.0.1:" + port);
+        } else {
+            HuaweiPlayBridge.stopLocalServer();
+            HuaweiDevEvents.emitLocalServerStatus(this, false, port, "Stopped");
+        }
+    }
+
+    private final HuaweiLocalBridgeDelegate huaweiLocalBridgeDelegate = new HuaweiLocalBridgeDelegate() {
+        @NonNull
+        @Override
+        public String getStatusJson() {
+            JSONObject obj = new JSONObject();
+            try {
+                HuaweiSupportProvider sp = findHuaweiSupportProvider(null);
+                boolean connected = sp != null && sp.getDevice() != null && sp.getDevice().isInitialized();
+                obj.put("connected", connected);
+                obj.put("serverPort", HuaweiCustomAppRegistry.getLocalServerPort(DeviceCommunicationService.this));
+                obj.put("phonePackage", HuaweiCustomAppRegistry.getDefaultPhonePackage(DeviceCommunicationService.this));
+                obj.put("phoneFingerprint", HuaweiCustomAppRegistry.getDefaultPhoneFingerprint(DeviceCommunicationService.this));
+                if (sp != null) {
+                    GBDevice dev = sp.getDevice();
+                    HuaweiState state = sp.getDeviceState();
+                    obj.put("deviceAddress", dev != null ? dev.getAddress() : "");
+                    obj.put("deviceName", dev != null ? dev.getName() : "");
+                    obj.put("productModel", state.getProductModel());
+                    obj.put("softwareVersion", state.getSoftwareVersion());
+                    obj.put("serialNumber", state.getSerialNumber());
+                    obj.put("negotiationMac", state.getNegotiationMac());
+                    obj.put("securityUdid", state.getSecurityUdid());
+                    obj.put("developerUdid", state.getDeveloperUdid());
+                    obj.put("devAssistRegistered", sp.getHuaweiP2PDevAssistApp() != null);
+                }
+                JSONArray apps = new JSONArray();
+                for (HuaweiCustomAppRegistry.CustomWatchApp app : HuaweiCustomAppRegistry.getApps(DeviceCommunicationService.this)) {
+                    apps.put(app.toJson());
+                }
+                obj.put("registeredApps", apps);
+            } catch (Exception ignored) {
+            }
+            return obj.toString();
+        }
+
+        @NonNull
+        @Override
+        public String getMessagesJson(long sinceId) {
+            JSONObject obj = new JSONObject();
+            try {
+                JSONArray arr = new JSONArray();
+                for (HuaweiCustomAppRegistry.P2PLogEntry entry : HuaweiCustomAppRegistry.getLogs(sinceId)) {
+                    arr.put(entry.toJson());
+                }
+                obj.put("messages", arr);
+            } catch (Exception ignored) {
+            }
+            return obj.toString();
+        }
+
+        @Override
+        public void sendP2PMessage(
+                @NonNull String watchPackage,
+                @Nullable String watchFingerprint,
+                @Nullable String phonePackage,
+                @Nullable String phoneFingerprint,
+                @NonNull byte[] payload,
+                @Nullable String requestId,
+                @NonNull Function3<? super Boolean, ? super Integer, ? super String, Unit> callback
+        ) {
+            HuaweiSupportProvider sp = findHuaweiSupportProvider(null);
+            if (sp == null) {
+                callback.invoke(false, -1, "No connected Huawei watch");
+                return;
+            }
+            sp.getHuaweiP2PCustomAppBridge().sendMessage(
+                    watchPackage, watchFingerprint, phonePackage, phoneFingerprint, payload, requestId,
+                    callback::invoke
+            );
+        }
+
+        @Override
+        public void pingP2PApp(
+                @NonNull String watchPackage,
+                @Nullable String phonePackage,
+                @Nullable String requestId,
+                @NonNull Function3<? super Boolean, ? super Integer, ? super String, Unit> callback
+        ) {
+            HuaweiSupportProvider sp = findHuaweiSupportProvider(null);
+            if (sp == null) {
+                callback.invoke(false, -1, "No connected Huawei watch");
+                return;
+            }
+            sp.getHuaweiP2PCustomAppBridge().pingApp(watchPackage, phonePackage, requestId, callback::invoke);
+        }
+
+        @Override
+        public void sendP2PFile(
+                @NonNull String watchPackage,
+                @Nullable String watchFingerprint,
+                @Nullable String phonePackage,
+                @Nullable String phoneFingerprint,
+                @NonNull String fileName,
+                @NonNull byte[] data,
+                @Nullable String requestId,
+                @NonNull Function3<? super Boolean, ? super Integer, ? super String, Unit> callback
+        ) {
+            HuaweiSupportProvider sp = findHuaweiSupportProvider(null);
+            if (sp == null) {
+                callback.invoke(false, -1, "No connected Huawei watch");
+                return;
+            }
+            sp.getHuaweiP2PCustomAppBridge().sendFile(
+                    watchPackage, watchFingerprint, phonePackage, phoneFingerprint, fileName, data, requestId,
+                    callback::invoke
+            );
+        }
+
+        @Override
+        public void installBinApp(
+                @NonNull byte[] data,
+                @NonNull String method,
+                @NonNull Function3<? super Boolean, ? super Integer, ? super String, Unit> callback
+        ) {
+            HuaweiSupportProvider sp = findHuaweiSupportProvider(null);
+            if (sp == null) {
+                callback.invoke(false, -1, "No connected Huawei watch");
+                return;
+            }
+            if ("devassist".equalsIgnoreCase(method)) {
+                HuaweiP2PDevAssistApp devAssist = sp.getHuaweiP2PDevAssistApp();
+                if (devAssist == null) {
+                    callback.invoke(false, -1, "DevEco P2P service is not registered");
+                    return;
+                }
+                devAssist.installDevAppBytes(data, null);
+                callback.invoke(true, 0, "Queued DevEco P2P install");
+                return;
+            }
+            try {
+                File tmp = new File(getCacheDir(), "huawei_http_install_" + System.currentTimeMillis() + ".bin");
+                try (FileOutputStream fos = new FileOutputStream(tmp)) {
+                    fos.write(data);
+                }
+                sp.onInstallApp(Uri.fromFile(tmp), new Bundle());
+                callback.invoke(true, 0, "Queued standard 0x28 install");
+            } catch (IOException e) {
+                callback.invoke(false, -1, "Failed to stage .bin: " + e.getMessage());
+            }
+        }
+    };
 
     @Override
     public IBinder onBind(Intent intent) {

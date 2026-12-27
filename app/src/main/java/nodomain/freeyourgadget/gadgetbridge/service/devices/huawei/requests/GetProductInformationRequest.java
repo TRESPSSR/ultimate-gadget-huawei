@@ -51,16 +51,24 @@ public class GetProductInformationRequest extends Request {
         if (!(receivedPacket instanceof DeviceConfig.ProductInfo.Response))
             throw new ResponseTypeMismatchException(receivedPacket, DeviceConfig.ProductInfo.Response.class);
 
-        getDevice().setFirmwareVersion(((DeviceConfig.ProductInfo.Response) receivedPacket).softwareVersion);
-        getDevice().setFirmwareVersion2(((DeviceConfig.ProductInfo.Response) receivedPacket).hardwareVersion);
-        getDevice().setModel(((DeviceConfig.ProductInfo.Response) receivedPacket).productModel);
+        DeviceConfig.ProductInfo.Response resp = (DeviceConfig.ProductInfo.Response) receivedPacket;
+        getDevice().setFirmwareVersion(resp.softwareVersion);
+        getDevice().setFirmwareVersion2(resp.hardwareVersion);
+        getDevice().setModel(resp.productModel);
 
-        getDevice().addDeviceInfo(new GenericItem("NAME: ", ((DeviceConfig.ProductInfo.Response) receivedPacket).deviceName));
-        getDevice().addDeviceInfo(new GenericItem("PKG: ", ((DeviceConfig.ProductInfo.Response) receivedPacket).packageName));
-        getDevice().addDeviceInfo(new GenericItem("SN: ", ((DeviceConfig.ProductInfo.Response) receivedPacket).serialNumber));
-        getDevice().addDeviceInfo(new GenericItem("RC: ", String.valueOf(((DeviceConfig.ProductInfo.Response) receivedPacket).regionCode)));
+        getDevice().addDeviceInfo(new GenericItem("NAME: ", resp.deviceName));
+        getDevice().addDeviceInfo(new GenericItem("PKG: ", resp.packageName));
+        getDevice().addDeviceInfo(new GenericItem("SN: ", resp.serialNumber));
+        getDevice().addDeviceInfo(new GenericItem("RC: ", String.valueOf(resp.regionCode)));
 
-        supportProvider.getDeviceState().setOtaSoftwareVersion(((DeviceConfig.ProductInfo.Response) receivedPacket).softwareVersion);
-        supportProvider.getDeviceState().setOtaSignatureLength(((DeviceConfig.ProductInfo.Response) receivedPacket).otaSignatureLength);
+        supportProvider.getDeviceState().setOtaSoftwareVersion(resp.softwareVersion);
+        supportProvider.getDeviceState().setOtaSignatureLength(resp.otaSignatureLength);
+        supportProvider.getDeviceState().setProductIdentity(
+                resp.serialNumber,
+                resp.productModel,
+                resp.softwareVersion,
+                resp.hardwareVersion,
+                resp.packageName
+        );
    }
 }

@@ -22,6 +22,9 @@ import android.content.SharedPreferences;
 import android.text.TextUtils;
 
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
@@ -76,6 +79,24 @@ public class HuaweiState {
     private String otaSoftwareVersion = null;
     private int otaSignatureLength = 256;
 
+    private String securityUdid = null;
+    private String negotiationMac = null;
+    private String serialNumber = null;
+    private String productModel = null;
+    private String softwareVersion = null;
+    private String hardwareVersion = null;
+    private String devicePackageName = null;
+    private String developerUdid = null;
+
+    private static final String PREF_SECURITY_UDID = "identity_security_udid";
+    private static final String PREF_NEGOTIATION_MAC = "identity_negotiation_mac";
+    private static final String PREF_SERIAL_NUMBER = "identity_serial_number";
+    private static final String PREF_PRODUCT_MODEL = "identity_product_model";
+    private static final String PREF_SOFTWARE_VERSION = "identity_software_version";
+    private static final String PREF_HARDWARE_VERSION = "identity_hardware_version";
+    private static final String PREF_DEVICE_PACKAGE_NAME = "identity_device_package_name";
+    private static final String PREF_DEVELOPER_UDID = "identity_developer_udid";
+
     private boolean navigationAvailable = false;
 
     public HuaweiState(final String address) {
@@ -96,6 +117,14 @@ public class HuaweiState {
                         GB.hexdump(Notifications.defaultConstraints)
                 )));
         this.maxContactsCount = getCapabilitiesSharedPreferences().getInt("maxContactsCount", 0);
+        this.securityUdid = getCapabilitiesSharedPreferences().getString(PREF_SECURITY_UDID, null);
+        this.negotiationMac = getCapabilitiesSharedPreferences().getString(PREF_NEGOTIATION_MAC, null);
+        this.serialNumber = getCapabilitiesSharedPreferences().getString(PREF_SERIAL_NUMBER, null);
+        this.productModel = getCapabilitiesSharedPreferences().getString(PREF_PRODUCT_MODEL, null);
+        this.softwareVersion = getCapabilitiesSharedPreferences().getString(PREF_SOFTWARE_VERSION, null);
+        this.hardwareVersion = getCapabilitiesSharedPreferences().getString(PREF_HARDWARE_VERSION, null);
+        this.devicePackageName = getCapabilitiesSharedPreferences().getString(PREF_DEVICE_PACKAGE_NAME, null);
+        this.developerUdid = getCapabilitiesSharedPreferences().getString(PREF_DEVELOPER_UDID, null);
 
         for (String key : getCapabilitiesSharedPreferences().getAll().keySet()) {
             int service;
@@ -1109,6 +1138,130 @@ public class HuaweiState {
 
     public void setNavigationAvailability(boolean state) {
         navigationAvailable = state;
+    }
+
+    /**
+     * Computes the Developer UDID checked by newer Huawei watches (HarmonyOS 5/6+) and displayed
+     * by DevEco Assistant: uppercase SHA-256 hex of (serialNumber + macAddress) with colons removed.
+     */
+    public static String computeDeveloperUdid(String serialNumber, String macAddress) {
+        if (serialNumber == null || macAddress == null) {
+            return null;
+        }
+        String sn = serialNumber.trim();
+        String mac = macAddress.trim();
+        if (sn.isEmpty() || mac.isEmpty()) {
+            return null;
+        }
+        String input = (sn + mac).replace(":", "").trim();
+        if (input.isEmpty()) {
+            return null;
+        }
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest(input.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(digest.length * 2);
+            for (byte b : digest) {
+                sb.append(String.format(Locale.ROOT, "%02X", b & 0xFF));
+            }
+            return sb.toString();
+        } catch (NoSuchAlgorithmException e) {
+            return null;
+        }
+    }
+
+    public void setSecurityNegotiationIdentity(String watchUdid, String macFromNegotiation) {
+        SharedPreferences.Editor editor = getCapabilitiesSharedPreferences().edit();
+        if (!TextUtils.isEmpty(watchUdid)) {
+            this.securityUdid = watchUdid.trim();
+            editor.putString(PREF_SECURITY_UDID, this.securityUdid);
+        }
+        if (!TextUtils.isEmpty(macFromNegotiation)) {
+            this.negotiationMac = macFromNegotiation.trim();
+            editor.putString(PREF_NEGOTIATION_MAC, this.negotiationMac);
+        }
+        String computed = computeDeveloperUdid(this.serialNumber, getEffectiveMacForDeveloperUdid());
+        if (computed != null) {
+            this.developerUdid = computed;
+            editor.putString(PREF_DEVELOPER_UDID, this.developerUdid);
+        }
+        editor.apply();
+    }
+
+    public void setProductIdentity(String serialNumber, String productModel, String softwareVersion, String hardwareVersion, String packageName) {
+        SharedPreferences.Editor editor = getCapabilitiesSharedPreferences().edit();
+        if (!TextUtils.isEmpty(serialNumber)) {
+            this.serialNumber = serialNumber.trim();
+            editor.putString(PREF_SERIAL_NUMBER, this.serialNumber);
+        }
+        if (!TextUtils.isEmpty(productModel)) {
+            this.productModel = productModel.trim();
+            editor.putString(PREF_PRODUCT_MODEL, this.productModel);
+        }
+        if (!TextUtils.isEmpty(softwareVersion)) {
+            this.softwareVersion = softwareVersion.trim();
+            editor.putString(PREF_SOFTWARE_VERSION, this.softwareVersion);
+        }
+        if (!TextUtils.isEmpty(hardwareVersion)) {
+            this.hardwareVersion = hardwareVersion.trim();
+            editor.putString(PREF_HARDWARE_VERSION, this.hardwareVersion);
+        }
+        if (!TextUtils.isEmpty(packageName)) {
+            this.devicePackageName = packageName.trim();
+            editor.putString(PREF_DEVICE_PACKAGE_NAME, this.devicePackageName);
+        }
+        String computed = computeDeveloperUdid(this.serialNumber, getEffectiveMacForDeveloperUdid());
+        if (computed != null) {
+            this.developerUdid = computed;
+            editor.putString(PREF_DEVELOPER_UDID, this.developerUdid);
+        }
+        editor.apply();
+    }
+
+    private String getEffectiveMacForDeveloperUdid() {
+        return !TextUtils.isEmpty(negotiationMac) ? negotiationMac : address;
+    }
+
+    public String getSecurityUdid() {
+        return securityUdid;
+    }
+
+    public String getNegotiationMac() {
+        return negotiationMac;
+    }
+
+    public String getSerialNumber() {
+        return serialNumber;
+    }
+
+    public String getProductModel() {
+        return productModel;
+    }
+
+    public String getSoftwareVersion() {
+        return softwareVersion;
+    }
+
+    public String getHardwareVersion() {
+        return hardwareVersion;
+    }
+
+    public String getDevicePackageName() {
+        return devicePackageName;
+    }
+
+    public String getDeveloperUdid() {
+        if (!TextUtils.isEmpty(serialNumber)) {
+            String computed = computeDeveloperUdid(serialNumber, getEffectiveMacForDeveloperUdid());
+            if (computed != null) {
+                if (!computed.equals(developerUdid)) {
+                    developerUdid = computed;
+                    getCapabilitiesSharedPreferences().edit().putString(PREF_DEVELOPER_UDID, computed).apply();
+                }
+                return computed;
+            }
+        }
+        return developerUdid;
     }
 
 }

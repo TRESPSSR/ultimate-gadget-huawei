@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.GolfCourse
 import androidx.compose.material.icons.filled.Link
@@ -263,6 +264,7 @@ private fun optionIcon(id: String): ImageVector = when (id) {
     "watchfaces" -> Icons.Filled.Watch
     "music" -> Icons.Filled.MusicNote
     "watchapps" -> Icons.Filled.Apps
+    "huawei_dev_studio" -> Icons.Filled.DeveloperMode
     "measure_hr" -> Icons.Filled.Favorite
     "health_measurements" -> Icons.Filled.MonitorHeart
     "maps" -> Icons.Filled.Map

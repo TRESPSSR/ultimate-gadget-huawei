@@ -1,0 +1,6 @@
+<div class="container">
+    <text class="status">{{ status }}</text>
+    <text class="last-msg">{{ lastMessage }}</text>
+    <input type="button" class="btn" value="Ping Phone" onclick="onPing" />
+    <input type="button" class="btn" value="Hello ({{ counter }})" onclick="onHello" />
+</div>

@@ -156,6 +156,14 @@ class UltimateDeviceActivity : AppCompatActivity() {
             if (cap { coordinator.supportsInstalledAppManagement(device) }) {
                 options += DeviceOptionUi("watchapps", getString(R.string.ult_apps), getString(R.string.ult_apps_sub), section = sWatch)
             }
+            if (coordinator is HuaweiCoordinator) {
+                options += DeviceOptionUi(
+                    "huawei_dev_studio",
+                    getString(R.string.ult_huawei_dev_studio),
+                    getString(R.string.ult_huawei_dev_studio_sub),
+                    section = sWatch,
+                )
+            }
         }
 
         if (coordinator != null && device.isInitialized && cap { coordinator.supportsHeartRateMeasurement(device) }) {
@@ -241,6 +249,9 @@ class UltimateDeviceActivity : AppCompatActivity() {
             )
             "watchapps" -> startActivity(
                 nodomain.freeyourgadget.gadgetbridge.activities.ultimate.apps.UltimateWatchAppsActivity.intent(this, device),
+            )
+            "huawei_dev_studio" -> startActivity(
+                nodomain.freeyourgadget.gadgetbridge.activities.ultimate.huawei.UltimateHuaweiDevActivity.intent(this, device),
             )
             "timers" -> startActivity(
                 nodomain.freeyourgadget.gadgetbridge.activities.ultimate.clock.UltimateTimersActivity.intent(this, device),

@@ -87,9 +87,13 @@ import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiSleepStatsSampl
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiStressParser;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiTruSleepParser;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiTrueSleepSequenceDataParser;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiBinAppParser;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.dev.HuaweiCustomAppRegistry;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.dev.HuaweiDevEvents;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.packets.CameraRemote;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.packets.GpsAndTime;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.packets.Notifications;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.packets.Watchface;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.packets.Weather;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.ui.HuaweiStressCalibrationFragment;
 import nodomain.freeyourgadget.gadgetbridge.devices.miband.MiBandConst;
@@ -145,6 +149,8 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.HuaweiP2P
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.HuaweiP2PCalendarService;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.HuaweiP2PCannedRepliesService;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.HuaweiP2PContactsService;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.HuaweiP2PCustomAppBridge;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.HuaweiP2PDevAssistApp;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.HuaweiP2PDirection;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.HuaweiP2PFitnessData;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.HuaweiP2PGolfService;
@@ -305,6 +311,12 @@ public class HuaweiSupportProvider {
     //TODO: we need only one instance of manager and all it services.
     protected HuaweiP2PManager huaweiP2PManager = new HuaweiP2PManager(this);
 
+    protected HuaweiP2PCustomAppBridge huaweiP2PCustomAppBridge = new HuaweiP2PCustomAppBridge(huaweiP2PManager);
+
+    {
+        huaweiP2PManager.setCustomAppBridge(huaweiP2PCustomAppBridge);
+    }
+
     protected HuaweiDataSyncManager huaweiDataSyncManager = new HuaweiDataSyncManager(this);
 
     protected HuaweiWorkoutSyncManager huaweiWorkoutSyncManager = new HuaweiWorkoutSyncManager(this);
@@ -372,6 +384,14 @@ public class HuaweiSupportProvider {
 
     public HuaweiP2PManager getHuaweiP2PManager() {
         return huaweiP2PManager;
+    }
+
+    public HuaweiP2PCustomAppBridge getHuaweiP2PCustomAppBridge() {
+        return huaweiP2PCustomAppBridge;
+    }
+
+    public HuaweiP2PDevAssistApp getHuaweiP2PDevAssistApp() {
+        return HuaweiP2PDevAssistApp.getRegisteredInstance(huaweiP2PManager);
     }
 
     public HuaweiEphemerisManager getHuaweiEphemerisManager() {
@@ -1246,6 +1266,11 @@ public class HuaweiSupportProvider {
                         // Golf course management (UltimateGadget): list / send / delete courses.
                         if (HuaweiP2PGolfService.getRegisteredInstance(huaweiP2PManager) == null) {
                             new HuaweiP2PGolfService(huaweiP2PManager).register();
+                        }
+
+                        // DevEco Assistant P2P installer for signed Lite Wearable .bin apps.
+                        if (HuaweiP2PDevAssistApp.getRegisteredInstance(huaweiP2PManager) == null) {
+                            new HuaweiP2PDevAssistApp(huaweiP2PManager).register();
                         }
                     }
                 }
@@ -2742,7 +2767,30 @@ public class HuaweiSupportProvider {
 
         fileInfo.setFileType(huaweiFwHelper.getFileType());
         if (huaweiFwHelper.isWatchface()) {
-            fileInfo.setFileName(huaweiWatchfaceManager.getRandomName());
+            String overwriteName = options.getString(HuaweiDevEvents.EXTRA_WATCHFACE_OVERWRITE_NAME);
+            if (overwriteName != null && !overwriteName.trim().isEmpty()) {
+                fileInfo.setFileName(resolveWatchfaceOverwriteName(overwriteName.trim()));
+            } else {
+                fileInfo.setFileName(huaweiWatchfaceManager.getRandomName());
+            }
+        } else if (huaweiFwHelper.isAPP()) {
+            HuaweiBinAppParser parser = huaweiFwHelper.getAppParser();
+            if (parser != null && parser.getPackageName() != null && !parser.getPackageName().isEmpty()) {
+                String pkg = parser.getPackageName();
+                HuaweiCustomAppRegistry.setPendingInstallMetadata(
+                        pkg,
+                        parser.getWearEngineFingerprint(),
+                        parser.getAppName(),
+                        parser.getVersionName()
+                );
+                if (huaweiAppManager.isAppInstalled(pkg)) {
+                    fileInfo.setFileName(pkg + "_UPDATE");
+                } else {
+                    fileInfo.setFileName(huaweiFwHelper.getFileName());
+                }
+            } else {
+                fileInfo.setFileName(huaweiFwHelper.getFileName());
+            }
         } else {
             fileInfo.setFileName(huaweiFwHelper.getFileName());
         }
@@ -2795,6 +2843,22 @@ public class HuaweiSupportProvider {
             GB.toast(context, "Failed to send file upload info", Toast.LENGTH_SHORT, GB.ERROR, e);
             LOG.error("Failed to send file upload info", e);
         }
+    }
+
+    private String resolveWatchfaceOverwriteName(String rawName) {
+        List<Watchface.InstalledWatchfaceInfo> installed = huaweiWatchfaceManager.getInstalledWatchfaceInfoList();
+        if (installed != null) {
+            for (Watchface.InstalledWatchfaceInfo info : installed) {
+                if (info.fileName == null) {
+                    continue;
+                }
+                String full = info.fileName + "_" + (info.version != null && !info.version.isEmpty() ? info.version : "1.0.0");
+                if (info.fileName.equals(rawName) || full.equals(rawName)) {
+                    return full;
+                }
+            }
+        }
+        return rawName.contains("_") ? rawName : rawName + "_1.0.0";
     }
 
     public void onUploadProgress(int textRsrc, int progressPercent, boolean ongoing) {

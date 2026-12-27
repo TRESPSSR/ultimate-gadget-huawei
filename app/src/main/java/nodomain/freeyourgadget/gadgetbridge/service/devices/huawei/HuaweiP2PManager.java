@@ -32,6 +32,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiPacket;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiTLV;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.packets.P2P;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.HuaweiBaseP2PService;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.HuaweiP2PCustomAppBridge;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.HuaweiP2PWakeAppScreenshot;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.requests.SendP2PCommand;
 
@@ -47,6 +48,8 @@ public class HuaweiP2PManager {
     private final List<HuaweiBaseP2PService> registeredServices;
 
     private final Map<String, HuaweiWakeApp> supportedWakeApp;
+
+    private HuaweiP2PCustomAppBridge customAppBridge;
 
     private short sequence = 1;
 
@@ -64,6 +67,14 @@ public class HuaweiP2PManager {
 
     public HuaweiSupportProvider getSupportProvider() {
         return support;
+    }
+
+    public void setCustomAppBridge(HuaweiP2PCustomAppBridge customAppBridge) {
+        this.customAppBridge = customAppBridge;
+    }
+
+    public HuaweiP2PCustomAppBridge getCustomAppBridge() {
+        return customAppBridge;
     }
 
     public void registerService(HuaweiBaseP2PService service) {
@@ -142,10 +153,15 @@ public class HuaweiP2PManager {
 
     public void handleFile(String srcPackage, String dstPackage, String srcFingerprint, String dstFingerprint, String filename, byte[] data) {
         // NOTE: Maybe packet should be found by dstPacket or as a pair package + fingerprint
+        boolean handled = false;
         for (HuaweiBaseP2PService service : registeredServices) {
             if (service.getPackage().equals(srcPackage)) {
                 service.handleFile(filename, data);
+                handled = true;
             }
+        }
+        if (!handled && customAppBridge != null) {
+            customAppBridge.handleIncomingFile(srcPackage, dstPackage, srcFingerprint, dstFingerprint, filename, data);
         }
     }
 
@@ -154,7 +170,7 @@ public class HuaweiP2PManager {
         LOG.debug("P2P Service message: cmd: {} code: {} data: {}",
                 packet.cmdId, packet.respCode,
                 packet.respData == null ? "null" : nodomain.freeyourgadget.gadgetbridge.util.GB.hexdump(packet.respData));
-        if(packet.cmdId == 1) {
+        if (packet.cmdId == 1 && packet.dstPackage != null) {
             String[] split = packet.dstPackage.split("\\.");
             if (split.length > 2 && split[2].equals("wakeapp")) {
                 int code = handleWakeApp(packet);
@@ -162,10 +178,15 @@ public class HuaweiP2PManager {
                 return;
             }
         }
+        boolean handled = false;
         for (HuaweiBaseP2PService service : registeredServices) {
             if (service.getPackage().equals(packet.srcPackage)) {
                 service.handlePacket(packet);
+                handled = true;
             }
+        }
+        if (!handled && customAppBridge != null) {
+            customAppBridge.handleIncomingPacket(packet);
         }
     }
 }

@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [master]
@@ -73,6 +74,17 @@ jobs:
           path: build/scan/
           if-no-files-found: error
           retention-days: 3
+
+      - name: Upload APK builds
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apk-builds
+          path: |
+            app/build/outputs/apk/mainline/debug/*.apk
+            app/build/outputs/apk/play/debug/*.apk
+            app/build/outputs/apk/mainline/release/*.apk
+          if-no-files-found: ignore
+          retention-days: 14
 
   # After the build, over the very APK it made: nothing is compiled twice.
   apk-security:

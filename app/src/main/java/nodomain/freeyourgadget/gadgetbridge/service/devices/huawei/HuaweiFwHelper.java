@@ -59,6 +59,7 @@ public class HuaweiFwHelper {
     Bitmap previewBitmap;
     HuaweiWatchfaceManager.WatchfaceDescription watchfaceDescription;
     HuaweiAppManager.AppConfig appConfig;
+    HuaweiBinAppParser appParser;
     AudioInfo musicInfo;
     Context mContext;
 
@@ -273,6 +274,7 @@ public class HuaweiFwHelper {
 
             HuaweiBinAppParser app = new HuaweiBinAppParser();
             app.parseData(appData);
+            this.appParser = app;
 
             byte[] config = app.getEntryContent("config.json");
             if (config == null)
@@ -404,6 +406,10 @@ public class HuaweiFwHelper {
 
     public HuaweiAppManager.AppConfig getAppConfig() {
         return appConfig;
+    }
+
+    public HuaweiBinAppParser getAppParser() {
+        return appParser;
     }
 
     public AudioInfo getMusicInfo() {

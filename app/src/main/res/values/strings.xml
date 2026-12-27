@@ -6089,4 +6089,20 @@
     <string name="datestep_next_month">Next month</string>
     <string name="ug_workout_map_title">Workout route</string>
     <string name="ug_workout_no_route">This workout has no GPS route.</string>
+
+    <string name="ult_huawei_dev_studio">Huawei Dev &amp; P2P Studio</string>
+    <string name="ult_huawei_dev_studio_sub">UDID, .bin sideloading, DevEco P2P, store &amp; Wear Engine bridge</string>
+    <string name="ult_huawei_tab_identity">Identity</string>
+    <string name="ult_huawei_tab_install">Install</string>
+    <string name="ult_huawei_tab_apps">P2P Apps</string>
+    <string name="ult_huawei_tab_console">Console</string>
+    <string name="ult_huawei_pick_bin">Pick .bin</string>
+    <string name="ult_huawei_install_standard">Install Standard (0x28)</string>
+    <string name="ult_huawei_install_devassist">Install DevEco P2P</string>
+    <string name="ult_huawei_uninstall_standard">Uninstall Standard (0x2A)</string>
+    <string name="ult_huawei_uninstall_devassist">Uninstall DevEco P2P</string>
+    <string name="ult_huawei_load_catalog">Load Catalog</string>
+    <string name="ult_huawei_pick_hwt_overwrite">Pick .hwt &amp; Overwrite</string>
+    <string name="ult_huawei_copy">Copy</string>
+    <string name="ult_huawei_copied">Copied to clipboard</string>
 </resources>

@@ -43,6 +43,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -73,9 +74,11 @@ import androidx.compose.ui.unit.dp
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.activities.appmanager.AbstractAppManagerFragment
+import nodomain.freeyourgadget.gadgetbridge.activities.ultimate.huawei.UltimateHuaweiDevActivity
 import nodomain.freeyourgadget.gadgetbridge.activities.ultimate.theme.LocalUltimatePalette
 import nodomain.freeyourgadget.gadgetbridge.activities.ultimate.theme.SectionLabelStyle
 import nodomain.freeyourgadget.gadgetbridge.activities.ultimate.theme.UltimateTheme
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiCoordinator
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceApp
 
@@ -176,6 +179,11 @@ private fun WatchAppsScreen(device: GBDevice, onBack: () -> Unit) {
                     }
                 },
                 actions = {
+                    if (runCatching { device.deviceCoordinator }.getOrNull() is HuaweiCoordinator) {
+                        IconButton(onClick = { context.startActivity(UltimateHuaweiDevActivity.intent(context, device)) }) {
+                            Icon(Icons.Filled.DeveloperMode, contentDescription = stringResource(R.string.ult_huawei_dev_studio))
+                        }
+                    }
                     IconButton(onClick = { requestList() }) {
                         Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.ult_refresh))
                     }

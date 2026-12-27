@@ -24,10 +24,14 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
 import nodomain.freeyourgadget.gadgetbridge.R;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.dev.HuaweiCustomAppRegistry;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.dev.HuaweiDevEvents;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.dev.HuaweiPlayBridge;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.packets.App;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceApp;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.requests.GetAppNames;
@@ -63,9 +67,30 @@ public class HuaweiAppManager {
     private final HuaweiSupportProvider support;
 
     private List<App.InstalledAppInfo> installedAppList = null;
+    private int lastInstallProgress = -1;
+    private String lastInstallPackage = null;
 
     public HuaweiAppManager(HuaweiSupportProvider support) {
         this.support = support;
+    }
+
+    public boolean isAppInstalled(String packageName) {
+        if (installedAppList == null || packageName == null || packageName.isEmpty()) {
+            return false;
+        }
+        for (App.InstalledAppInfo appInfo : installedAppList) {
+            if (packageName.equals(appInfo.packageName)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public List<App.InstalledAppInfo> getInstalledApps() {
+        if (installedAppList == null) {
+            return Collections.emptyList();
+        }
+        return new ArrayList<>(installedAppList);
     }
 
     public void setInstalledAppList(List<App.InstalledAppInfo> installedAppList) {
@@ -101,40 +126,103 @@ public class HuaweiAppManager {
      * watch goes on to reject the bundle - which is what an incompatible or untrusted app does.
      */
     public void handleInstallStatus(int status, String packageName) {
+        String deviceAddress = support.getDevice() != null ? support.getDevice().getAddress() : "";
         if (status <= App.AppInstallStatus.PROGRESS_MAX) {
+            lastInstallProgress = status;
+            if (packageName != null && !packageName.isEmpty()) {
+                lastInstallPackage = packageName;
+            }
             LOG.debug("Installing app {}: {}%", packageName, status);
             support.onUploadProgress(R.string.updatefirmwareoperation_update_in_progress, status, true);
+            String msg = "Installing " + packageName + ": " + status + "%";
+            HuaweiDevEvents.emitInstallStatus(support.getContext(), deviceAddress, packageName, status, status, "PROGRESS", msg);
+            pushInstallEvent(deviceAddress, packageName, status, status, "PROGRESS", msg);
             return;
         }
         switch (status) {
             case App.AppInstallStatus.STATE_INSTALL_STARTED:
+                lastInstallProgress = 0;
+                lastInstallPackage = packageName;
                 LOG.info("Watch started installing app {}", packageName);
                 support.onUploadProgress(R.string.updatefirmwareoperation_update_in_progress, 0, true);
+                emitAndPushInstall(deviceAddress, packageName, status, 0, "STARTED", "Watch started installing " + packageName);
                 break;
             case App.AppInstallStatus.STATE_UNINSTALL_STARTED:
                 LOG.info("Watch started removing app {}", packageName);
+                emitAndPushInstall(deviceAddress, packageName, status, 0, "UNINSTALL_STARTED", "Watch started removing " + packageName);
                 break;
             case App.AppInstallStatus.STATE_INSTALLED:
                 LOG.info("Watch installed app {}", packageName);
                 support.onUploadProgress(R.string.updatefirmwareoperation_update_complete, 100, false);
+                HuaweiCustomAppRegistry.consumePendingInstallForPackage(support.getContext(), packageName);
+                emitAndPushInstall(deviceAddress, packageName, status, 100, "INSTALLED", "Installed " + packageName);
                 requestAppList();
                 break;
             case App.AppInstallStatus.STATE_UNINSTALLED:
                 LOG.info("Watch removed app {}", packageName);
+                emitAndPushInstall(deviceAddress, packageName, status, 100, "UNINSTALLED", "Removed " + packageName);
                 requestAppList();
                 break;
-            case App.AppInstallStatus.STATE_INSTALL_FAILED:
-                LOG.error("Watch refused to install app {}", packageName);
+            case App.AppInstallStatus.STATE_INSTALL_FAILED: {
+                String hint = buildInstallFailureHint(lastInstallProgress);
+                LOG.error("Watch refused to install app {} (last progress {}%): {}", packageName, lastInstallProgress, hint);
                 support.onUploadProgress(R.string.updatefirmwareoperation_write_failed, 0, false);
-                GB.toast(support.getContext(), R.string.huawei_app_install_failed, Toast.LENGTH_LONG, GB.ERROR);
+                String text = support.getContext().getString(R.string.huawei_app_install_failed) + " (" + lastInstallProgress + "%): " + hint;
+                GB.toast(support.getContext(), text, Toast.LENGTH_LONG, GB.ERROR);
+                emitAndPushInstall(deviceAddress, packageName, status, lastInstallProgress, "FAILED", text);
+                HuaweiCustomAppRegistry.clearPendingInstall();
                 break;
+            }
             case App.AppInstallStatus.STATE_UNINSTALL_FAILED:
                 LOG.error("Watch failed to remove app {}", packageName);
                 GB.toast(support.getContext(), R.string.huawei_app_uninstall_failed, Toast.LENGTH_LONG, GB.ERROR);
+                emitAndPushInstall(deviceAddress, packageName, status, -1, "UNINSTALL_FAILED", "Uninstall failed for " + packageName);
                 requestAppList();
                 break;
             default:
                 LOG.warn("Unknown install status {} for app {}", status, packageName);
+                emitAndPushInstall(deviceAddress, packageName, status, lastInstallProgress, "UNKNOWN", "Unknown status " + status + " for " + packageName);
+        }
+    }
+
+    public static String buildInstallFailureHint(int lastProgress) {
+        if (lastProgress >= 0 && lastProgress < 50) {
+            return "Signature/profile check failed (103 at " + lastProgress + "%): verify Developer UDID (SHA-256(SN+MAC)), bundleName, and debug .p7b profile.";
+        } else if (lastProgress >= 50) {
+            return "Package validation failed (103 at " + lastProgress + "%): check version.code > installed, icon_small.png/bin exists, or uninstall mismatched cert first.";
+        }
+        return "Watch rejected the package (103): verify Developer UDID, debug .p7b profile, version.code, and icon_small.";
+    }
+
+    private void emitAndPushInstall(String deviceAddress, String packageName, int status, int progress, String phase, String message) {
+        HuaweiDevEvents.emitInstallStatus(support.getContext(), deviceAddress, packageName, status, progress, phase, message);
+        HuaweiCustomAppRegistry.recordLog(support.getContext(), deviceAddress, "IN", "INSTALL", packageName, "", status, message, 0);
+        pushInstallEvent(deviceAddress, packageName, status, progress, phase, message);
+    }
+
+    private void pushInstallEvent(String deviceAddress, String packageName, int status, int progress, String phase, String message) {
+        try {
+            JSONObject obj = new JSONObject();
+            obj.put("deviceAddress", deviceAddress == null ? "" : deviceAddress);
+            obj.put("packageName", packageName == null ? "" : packageName);
+            obj.put("statusCode", status);
+            obj.put("progress", progress);
+            obj.put("phase", phase);
+            obj.put("message", message);
+            HuaweiPlayBridge.pushSseEvent("install_status", obj.toString());
+        } catch (Exception ignored) {
+        }
+    }
+
+    public void deleteAppByPackageName(String packageName) {
+        if (packageName == null || packageName.trim().isEmpty()) {
+            return;
+        }
+        try {
+            SendAppDelete sendAppDelete = new SendAppDelete(support, packageName.trim());
+            sendAppDelete.doPerform();
+        } catch (IOException e) {
+            LOG.error("Could not delete app: {}", packageName, e);
         }
     }
 

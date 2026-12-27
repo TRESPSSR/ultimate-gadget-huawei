@@ -34,6 +34,8 @@ public class GetSecurityNegotiationRequest extends Request {
     // -1 = not reported. Drives whether initializeDeviceHiChainMode runs bind or STS.
     public int honorPairType = -1;
     public byte[] responseNonce;
+    public String watchUdid;
+    public String negotiationMac;
 
     public GetSecurityNegotiationRequest(HuaweiSupportProvider support) {
         super(support);
@@ -80,8 +82,14 @@ public class GetSecurityNegotiationRequest extends Request {
             return;
         }
 
-        this.authType = ((DeviceConfig.SecurityNegotiation.Response) receivedPacket).authType;
-        this.honorPairType = ((DeviceConfig.SecurityNegotiation.Response) receivedPacket).honorPairType;
-        this.responseNonce = ((DeviceConfig.SecurityNegotiation.Response) receivedPacket).responseNonce;
+        DeviceConfig.SecurityNegotiation.Response response = (DeviceConfig.SecurityNegotiation.Response) receivedPacket;
+        this.authType = response.authType;
+        this.honorPairType = response.honorPairType;
+        this.responseNonce = response.responseNonce;
+        this.watchUdid = response.watchUdid;
+        this.negotiationMac = response.negotiationMac;
+        if (this.watchUdid != null || this.negotiationMac != null) {
+            supportProvider.getDeviceState().setSecurityNegotiationIdentity(this.watchUdid, this.negotiationMac);
+        }
     }
 }

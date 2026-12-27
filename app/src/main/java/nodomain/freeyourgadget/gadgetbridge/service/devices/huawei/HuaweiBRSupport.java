@@ -55,7 +55,7 @@ public class HuaweiBRSupport extends AbstractBTBRDeviceSupport {
         supportProvider = new HuaweiSupportProvider(this);
     }
 
-    protected HuaweiSupportProvider getSupportProvider() {
+    public HuaweiSupportProvider getSupportProvider() {
         return supportProvider;
     }
 

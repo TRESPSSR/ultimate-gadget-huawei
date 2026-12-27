@@ -65,6 +65,10 @@ public class HuaweiLESupport extends AbstractBTLESingleDeviceSupport {
         supportProvider = new HuaweiSupportProvider(this);
     }
 
+    public HuaweiSupportProvider getSupportProvider() {
+        return supportProvider;
+    }
+
     @Override
     public void setContext(GBDevice gbDevice, BluetoothAdapter btAdapter, Context context) {
         super.setContext(gbDevice, btAdapter, context);
