@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
@@ -214,10 +215,33 @@ private fun MusicScreen(device: GBDevice, onBack: () -> Unit) {
                             2 -> {
                                 (intent.getSerializableExtra("musicList") as? ArrayList<GBDeviceMusic>)
                                     ?.takeIf { it.isNotEmpty() }
-                                    ?.let { tracks = tracks + it }
+                                    ?.let { incoming ->
+                                        val merged = tracks.toMutableList()
+                                        for (t in incoming) {
+                                            val dup = if (t.id != 0) {
+                                                merged.any { it.id == t.id }
+                                            } else {
+                                                merged.any {
+                                                    it.id == 0 &&
+                                                        it.fileName.orEmpty() == t.fileName.orEmpty() &&
+                                                        it.title.orEmpty() == t.title.orEmpty()
+                                                }
+                                            }
+                                            if (!dup) merged.add(t)
+                                        }
+                                        tracks = merged
+                                    }
                                 (intent.getSerializableExtra("musicPlaylist") as? ArrayList<GBDeviceMusicPlaylist>)
                                     ?.takeIf { it.isNotEmpty() }
-                                    ?.let { playlists = playlists + it }
+                                    ?.let { incoming ->
+                                        val merged = playlists.toMutableList()
+                                        for (pl in incoming) {
+                                            if (merged.none { it.id == pl.id }) {
+                                                merged.add(pl)
+                                            }
+                                        }
+                                        playlists = merged
+                                    }
                             }
                             // Sync done.
                             10 -> loading = false
@@ -540,7 +564,7 @@ private fun TracksTab(
 
             else -> {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(tracks, key = { it.id }) { track ->
+                    itemsIndexed(tracks, key = { idx, track -> "${track.id}_${track.fileName.orEmpty()}_$idx" }) { _, track ->
                         TrackCard(
                             track = track,
                             deleteSupported = deleteSupported,
@@ -602,7 +626,7 @@ private fun PlaylistsTab(
 
             else -> {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(playlists, key = { it.id }) { playlist ->
+                    itemsIndexed(playlists, key = { idx, playlist -> "${playlist.id}_${playlist.name.orEmpty()}_$idx" }) { _, playlist ->
                         PlaylistCard(
                             playlist = playlist,
                             onRename = { onRename(playlist) },
@@ -843,7 +867,7 @@ private fun PlaylistContentDialog(
                     Modifier.heightIn(max = 360.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    items(allTracks, key = { it.id }) { track ->
+                    itemsIndexed(allTracks, key = { idx, track -> "${track.id}_${track.fileName.orEmpty()}_$idx" }) { _, track ->
                         val checked = selected.contains(track.id)
                         Row(
                             Modifier.fillMaxWidth().padding(vertical = 4.dp),

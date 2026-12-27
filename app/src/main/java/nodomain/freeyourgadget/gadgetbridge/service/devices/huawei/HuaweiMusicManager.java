@@ -81,6 +81,8 @@ public class HuaweiMusicManager {
 
     public void startSyncMusicData() {
         syncMusicData = true;
+        this.currentFrame = 0;
+        this.endFrame = 65535;
         try {
             GetMusicInfoParams getMusicInfoParams = new GetMusicInfoParams(this.support);
             getMusicInfoParams.doPerform();
@@ -249,6 +251,10 @@ public class HuaweiMusicManager {
     }
 
     public void onMusicListResponse(int startFrame, int endFrame, List<GBDeviceMusic> list) {
+        if (list == null || list.isEmpty()) {
+            endMusicListSync();
+            return;
+        }
         sendMusicList(list);
         if (support.getDeviceState().supportsMoreMusic() || !(endFrame == this.endFrame || list.size() == 1)) {
             if (list.size() == 2) {
