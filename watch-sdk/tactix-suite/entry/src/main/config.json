@@ -25,11 +25,23 @@
     "reqPermissions": [
       {
         "name": "ohos.permission.LOCATION",
-        "reason": "Standalone GPS coordinates, offline map tracking, and waypoints"
+        "reason": "Standalone GPS, offline maps, and waypoints",
+        "usedScene": {
+          "ability": [
+            "default"
+          ],
+          "when": "inuse"
+        }
       },
       {
         "name": "ohos.permission.VIBRATE",
-        "reason": "Silent vibrating sentry timers and alarms"
+        "reason": "Silent vibrating sentry timers and alarms",
+        "usedScene": {
+          "ability": [
+            "default"
+          ],
+          "when": "inuse"
+        }
       }
     ],
     "abilities": [

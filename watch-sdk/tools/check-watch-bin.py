@@ -154,6 +154,7 @@ def parse_bin(raw: bytes):
     version_name = None
     version_code = None
     vendor = None
+    permission_issues = []
     if "config.json" in entries:
         cfg = json.loads(entries["config.json"].decode("utf-8", errors="replace"))
         app_obj = cfg.get("app", {})
@@ -161,11 +162,36 @@ def parse_bin(raw: bytes):
         ver = app_obj.get("version", {})
         version_name = ver.get("name")
         version_code = ver.get("code")
-        abilities = cfg.get("module", {}).get("abilities", [])
+        module_obj = cfg.get("module", {})
+        abilities = module_obj.get("abilities", [])
         if abilities:
             lbl = str(abilities[0].get("label", "")).strip()
             if lbl and not lbl.startswith("$string:"):
                 app_name = lbl
+        if "reqPermissions" in module_obj:
+            req_perms = module_obj.get("reqPermissions")
+            if not isinstance(req_perms, list):
+                permission_issues.append("reqPermissions must be a list")
+            else:
+                for i, perm in enumerate(req_perms):
+                    if not isinstance(perm, dict):
+                        permission_issues.append(f"reqPermissions[{i}] must be an object")
+                        continue
+                    pname = perm.get("name")
+                    preason = perm.get("reason")
+                    used_scene = perm.get("usedScene")
+                    if not isinstance(pname, str) or not pname.strip():
+                        permission_issues.append(f"reqPermissions[{i}] missing name")
+                    elif len(pname.encode("utf-8")) > 63:
+                        permission_issues.append(f"reqPermissions[{i}] name exceeds 63 bytes")
+                    if not isinstance(preason, str) or not preason.strip():
+                        permission_issues.append(f"reqPermissions[{i}] missing reason")
+                    elif len(preason.encode("utf-8")) > 127:
+                        permission_issues.append(f"reqPermissions[{i}] reason exceeds 127 bytes")
+                    when = used_scene.get("when") if isinstance(used_scene, dict) else None
+                    if when not in ("inuse", "always"):
+                        label = pname if isinstance(pname, str) and pname.strip() else f"reqPermissions[{i}]"
+                        permission_issues.append(f"{label} missing usedScene.when (inuse|always)")
     if not app_name and "string.json" in entries:
         strings = json.loads(entries["string.json"].decode("utf-8", errors="replace"))
         for item in strings.get("string", []):
@@ -205,6 +231,7 @@ def parse_bin(raw: bytes):
         "entryCount": len(entries),
         "hasSmallIcon": has_small_icon,
         "hasSignatureTrailer": has_trailer,
+        "permissionIssues": permission_issues,
         "profileType": profile_type,
         "allowedUdids": allowed_udids,
         "developerPublicKeyBase64": pubkey_b64,
@@ -238,6 +265,10 @@ def main():
         print(f"Entries:             {info['entryCount']}")
         print(f"icon_small:          {'OK' if info['hasSmallIcon'] else 'MISSING'}")
         print(f"Signature Trailer:   {'OK' if info['hasSignatureTrailer'] else 'MISSING'}")
+        if info["permissionIssues"]:
+            print(f"Permissions:         INVALID ({'; '.join(info['permissionIssues'])})")
+        else:
+            print("Permissions:         OK")
         print(f"Profile Type:        {info['profileType']}")
         print(f"Allowed UDIDs:       {len(info['allowedUdids'])}")
         for u in info["allowedUdids"]:
@@ -247,7 +278,12 @@ def main():
         if udid_ok is not None:
             print(f"UDID Check:          {'MATCH' if udid_ok else 'MISMATCH'}")
 
-    failed = (not info["hasSignatureTrailer"]) or (not info["hasSmallIcon"]) or (udid_ok is False)
+    failed = (
+        (not info["hasSignatureTrailer"])
+        or (not info["hasSmallIcon"])
+        or bool(info["permissionIssues"])
+        or (udid_ok is False)
+    )
     sys.exit(1 if failed else 0)
 
 
