@@ -72,10 +72,10 @@ jobs:
       - name: Build tactix-suite and sample-app unsigned .bin
         env:
           TACTIX_BUNDLE_ID: ${{ github.event.inputs.bundle_id || 'com.trespssr.tactix' }}
-          OHOS_SDK: ${{ env.HOME }}/.ohos-sdk/9
           SKIP_SIGN: "1"
         run: |
           set -euo pipefail
+          export OHOS_SDK="$HOME/.ohos-sdk/9"
           mkdir -p dist-watch signing-tools
           bash watch-sdk/tools/build-watch-app.sh watch-sdk/tactix-suite debug
           unset TACTIX_BUNDLE_ID
