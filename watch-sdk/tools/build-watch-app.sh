@@ -188,6 +188,7 @@ mkdir -p "$LITE/assets/entry"
 cp "$BUILD/res/config.json" "$LITE/config.json"
 cp -R "$BUILD/loader_out_lite/js" "$LITE/assets/js"
 find "$LITE/assets/js" -name '*.map' -delete
+find "$LITE/assets/js" -name '*.bc' -delete
 rm -rf "$LITE/assets/js/default/_releaseMap"
 python3 - "$LITE/assets/js" <<'EOF'
 import os, sys
