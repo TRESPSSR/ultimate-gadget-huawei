@@ -3,8 +3,8 @@
     "bundleName": "com.trespssr.tactix",
     "vendor": "trespssr",
     "version": {
-      "code": 1000003,
-      "name": "2.1.0"
+      "code": 1000004,
+      "name": "2.1.1"
     },
     "apiVersion": {
       "compatible": 6,

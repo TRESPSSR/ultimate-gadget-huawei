@@ -94,6 +94,8 @@ for root, _, files in os.walk(js_root):
                 errors.append(f"{rel}: forbidden router.push() (use router.replace())")
             if re.search(r"\brouter\.back\s*\(", txt):
                 errors.append(f"{rel}: forbidden router.back() (use router.replace())")
+            if re.search(r"\.replace\s*\(\s*/", txt) or re.search(r"\bnew\s+RegExp\b", txt):
+                errors.append(f"{rel}: forbidden RegExp literal/constructor (breaks JerryScript TransformJsToBc)")
         elif fn.endswith(".hml"):
             txt = open(fp, encoding="utf-8").read()
             if "{{!" in txt:
@@ -187,6 +189,24 @@ cp "$BUILD/res/config.json" "$LITE/config.json"
 cp -R "$BUILD/loader_out_lite/js" "$LITE/assets/js"
 find "$LITE/assets/js" -name '*.map' -delete
 rm -rf "$LITE/assets/js/default/_releaseMap"
+python3 - "$LITE/assets/js" <<'EOF'
+import os, sys
+root = sys.argv[1]
+bad = []
+for dirpath, _, files in os.walk(root):
+    for fn in files:
+        if fn.endswith(".js"):
+            fp = os.path.join(dirpath, fn)
+            sz = os.path.getsize(fp)
+            rel = os.path.relpath(fp, root)
+            print(f"  js bundle: {rel} ({sz} bytes)")
+            if sz > 60000:
+                bad.append(f"{rel} is {sz} bytes (> 60000 byte Lite Wearable TransformJsToBc limit)")
+if bad:
+    for b in bad:
+        print("SIZE ERROR:", b, file=sys.stderr)
+    sys.exit(1)
+EOF
 [ -d "$BUILD/res/resources" ] && cp -R "$BUILD/res/resources" "$LITE/assets/entry/resources"
 cp -R "$BUILD/lite_bin_source/." "$LITE/assets/entry/resources/"
 cp "$BUILD/res/resources.index" "$LITE/assets/entry/resources.index"

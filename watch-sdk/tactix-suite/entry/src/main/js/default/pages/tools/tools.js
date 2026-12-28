@@ -37,7 +37,8 @@ export default {
         showDiag: true,
         showTorch: false,
         cmpOk: false,
-        baroOk: false
+        baroOk: false,
+        fileOk: null
     },
     onInit: function () {
         var self = this;
@@ -53,8 +54,8 @@ export default {
             self.applyVisuals();
         });
         store.probeFileApi(function (ok) {
-            var p2p = self.stealth ? 'STEALTH' : (bridge.isReady() ? 'OK' : 'OFF');
-            self.diagFile = 'FILE: ' + (ok ? 'OK' : 'FAIL') + ' | P2P: ' + p2p;
+            self.fileOk = !!ok;
+            self.updateFileDiag();
         });
         bridge.listen(function (msg) {
             if (!msg || !msg.t || self.stealth) return;
@@ -76,7 +77,7 @@ export default {
         if (!self.stealth) {
             bridge.start(function (err) {
                 if (!err) {
-                    self.diagFile = self.diagFile.replace(/P2P: \w+/, 'P2P: OK');
+                    self.updateFileDiag();
                     bridge.send({ t: 'tactix_gps_req' });
                 }
             });
@@ -138,6 +139,11 @@ export default {
         sensors.unsubscribeCompass();
         sensors.unsubscribeBarometer();
         bridge.stop();
+    },
+    updateFileDiag: function () {
+        var f = this.fileOk === null ? 'probing' : (this.fileOk ? 'OK' : 'FAIL');
+        var p2p = this.stealth ? 'STEALTH' : (bridge.isReady() ? 'OK' : 'OFF');
+        this.diagFile = 'FILE: ' + f + ' | P2P: ' + p2p;
     },
     updateSensorDiag: function () {
         this.diagSensors = 'CMP: ' + (this.cmpOk ? 'OK' : 'NO') + ' | BARO: ' + (this.baroOk ? 'OK' : 'NO');

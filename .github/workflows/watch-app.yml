@@ -77,9 +77,9 @@ jobs:
           set -euo pipefail
           export OHOS_SDK="$HOME/.ohos-sdk/9"
           mkdir -p dist-watch signing-tools
-          bash watch-sdk/tools/build-watch-app.sh watch-sdk/tactix-suite debug
+          bash watch-sdk/tools/build-watch-app.sh watch-sdk/tactix-suite release
           unset TACTIX_BUNDLE_ID
-          bash watch-sdk/tools/build-watch-app.sh watch-sdk/sample-app debug
+          bash watch-sdk/tools/build-watch-app.sh watch-sdk/sample-app release
           HAPSIGN="$(find "$OHOS_SDK/toolchains" -name hap-sign-tool.jar -type f | head -n 1)"
           cp "$HAPSIGN" signing-tools/hap-sign-tool.jar
           ls -lh dist-watch/ signing-tools/
