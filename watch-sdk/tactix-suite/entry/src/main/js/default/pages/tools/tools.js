@@ -56,16 +56,43 @@ export default {
             var p2p = self.stealth ? 'STEALTH' : (bridge.isReady() ? 'OK' : 'OFF');
             self.diagFile = 'FILE: ' + (ok ? 'OK' : 'FAIL') + ' | P2P: ' + p2p;
         });
+        bridge.listen(function (msg) {
+            if (!msg || !msg.t || self.stealth) return;
+            if (msg.t === 'tactix_gps') {
+                var glat = Number(msg.lat);
+                var glon = Number(msg.lon);
+                if (isFinite(glat) && isFinite(glon) && (Math.abs(glat) > 0.0001 || Math.abs(glon) > 0.0001)) {
+                    self.mgrsText = 'MGRS: ' + geo.toMgrs(glat, glon, 5);
+                    self.utmText = 'UTM: ' + geo.toUtm(glat, glon).text;
+                    self.diagGps = 'GPS: PHONE ASSIST';
+                }
+            }
+        });
     },
     onShow: function () {
         var self = this;
+        self.applyVisuals();
+        sensors.applyDisplayProfile(self.nvg, self.nvgBright);
+        if (!self.stealth) {
+            bridge.start(function (err) {
+                if (!err) {
+                    self.diagFile = self.diagFile.replace(/P2P: \w+/, 'P2P: OK');
+                    bridge.send({ t: 'tactix_gps_req' });
+                }
+            });
+        }
         store.loadState(function (st) {
+            var prevStealth = self.stealth;
             self.nvg = !!st.nvg;
             self.nvgBright = st.nvgBright || 5;
             self.stealth = !!st.stealth;
             self.gpsMode = st.gpsMode || 'oneshot';
+            bridge.setStealth(self.stealth);
             self.applyVisuals();
             sensors.applyDisplayProfile(self.nvg, self.nvgBright);
+            if (!self.stealth && self.stealth !== prevStealth) {
+                bridge.start();
+            }
         });
         sensors.getBattery(function (info) {
             self.battPct = info.pct;
@@ -110,6 +137,7 @@ export default {
         sensors.unsubscribeGps();
         sensors.unsubscribeCompass();
         sensors.unsubscribeBarometer();
+        bridge.stop();
     },
     updateSensorDiag: function () {
         this.diagSensors = 'CMP: ' + (this.cmpOk ? 'OK' : 'NO') + ' | BARO: ' + (this.baroOk ? 'OK' : 'NO');
@@ -179,5 +207,6 @@ export default {
         if (this.levelIdx < 4) this.levelIdx += 1;
         this.applyVisuals();
     },
-    goBack: function () { router.back(); }
+    onRootSwipe: function (e) { if (e && e.direction === 'right') this.goBack(); },
+    goBack: function () { router.replace({ uri: 'pages/main/main' }); }
 };

@@ -55,6 +55,8 @@ object HuaweiDevEvents {
     const val CMD_TACTIX_PUSH_TIMER = "$PREFIX.huawei.dev.CMD_TACTIX_PUSH_TIMER"
     const val CMD_TACTIX_PUSH_CFG = "$PREFIX.huawei.dev.CMD_TACTIX_PUSH_CFG"
     const val CMD_TACTIX_KILL_SWITCH = "$PREFIX.huawei.dev.CMD_TACTIX_KILL_SWITCH"
+    const val CMD_TACTIX_SYS_SET = "$PREFIX.huawei.dev.CMD_TACTIX_SYS_SET"
+    const val CMD_TACTIX_PUSH_GPS_TIME = "$PREFIX.huawei.dev.CMD_TACTIX_PUSH_GPS_TIME"
 
     // Opt-in external Broadcast Intent API (watch apps <-> external Android apps / Termux / scripts)
     const val ACTION_EXT_P2P_SEND = "$PREFIX.HUAWEI_P2P_SEND"
@@ -99,6 +101,8 @@ object HuaweiDevEvents {
     const val EXTRA_TACTIX_TIMER_REPEAT = "tactix_timer_repeat"
     const val EXTRA_TACTIX_WIPE_WATCH = "tactix_wipe_watch"
     const val EXTRA_TACTIX_WIPE_PHONE = "tactix_wipe_phone"
+    const val EXTRA_TACTIX_SYS_KEY = "tactix_sys_key"
+    const val EXTRA_TACTIX_SYS_VALUE = "tactix_sys_value"
 
     @JvmStatic
     fun emitInstallStatus(

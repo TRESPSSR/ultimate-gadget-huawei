@@ -400,6 +400,33 @@ private fun TactixHubScreen(device: GBDevice, onBack: () -> Unit) {
                         }
                         refreshTick++
                     },
+                    onToggleSystemSetting = { key, enabled ->
+                        if (device.isInitialized) {
+                            LocalBroadcastManager.getInstance(context).sendBroadcast(
+                                Intent(HuaweiDevEvents.CMD_TACTIX_SYS_SET).apply {
+                                    putExtra(HuaweiDevEvents.EXTRA_DEVICE_ADDRESS, device.address)
+                                    putExtra(HuaweiDevEvents.EXTRA_TACTIX_SYS_KEY, key)
+                                    putExtra(HuaweiDevEvents.EXTRA_TACTIX_SYS_VALUE, enabled)
+                                },
+                            )
+                            refreshTick++
+                        } else {
+                            Toast.makeText(context, "Watch not connected", Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    onPushPhoneGpsTime = {
+                        if (device.isInitialized) {
+                            LocalBroadcastManager.getInstance(context).sendBroadcast(
+                                Intent(HuaweiDevEvents.CMD_TACTIX_PUSH_GPS_TIME).apply {
+                                    putExtra(HuaweiDevEvents.EXTRA_DEVICE_ADDRESS, device.address)
+                                },
+                            )
+                            Toast.makeText(context, "Pushing phone GPS + Time to watch…", Toast.LENGTH_SHORT).show()
+                            refreshTick++
+                        } else {
+                            Toast.makeText(context, "Watch not connected", Toast.LENGTH_SHORT).show()
+                        }
+                    },
                 )
                 1 -> MapSyncTab(
                     device = device,
@@ -504,6 +531,8 @@ private fun OpsecPowerTab(
     onScheduleAlarmOffset: (Int) -> Unit,
     onPushSentryTimer: (Int, Boolean) -> Unit,
     onKillSwitch: (Boolean, Boolean) -> Unit,
+    onToggleSystemSetting: (String, Boolean) -> Unit,
+    onPushPhoneGpsTime: () -> Unit,
 ) {
     val context = LocalContext.current
     val palette = LocalUltimatePalette.current
@@ -526,6 +555,9 @@ private fun OpsecPowerTab(
         TactixBatteryEstimator.estimate(battPct, liveProfile)
     }
     val presets = remember(battPct) { TactixBatteryEstimator.comparePresets(battPct) }
+    val sysState = remember(refreshTick, nvg, stealth) {
+        TactixOpsecController.readWatchSystemState(context, device.address)
+    }
 
     LazyColumn(
         Modifier.fillMaxSize().padding(16.dp),
@@ -613,6 +645,38 @@ private fun OpsecPowerTab(
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.onSurfaceVariant,
                     )
+                }
+            }
+        }
+
+        item(key = "sys_settings_card") {
+            Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = palette.surfaceContainer)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Watch System Settings & GPS Assist", style = MaterialTheme.typography.titleMedium, color = palette.onSurface)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Optical Wrist LEDs (HR / SpO2 / Sleep)", style = MaterialTheme.typography.bodyMedium, color = palette.onSurface)
+                            Text("Turn off to kill glowing green/red sensors under NVG", style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant)
+                        }
+                        Switch(checked = sysState.opticalLedsOn, onCheckedChange = { onToggleSystemSetting("optical_leds", it) })
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Lift Wrist to Wake", style = MaterialTheme.typography.bodyMedium, color = palette.onSurface)
+                        Switch(checked = sysState.liftWakeOn, onCheckedChange = { onToggleSystemSetting("lift_wake", it) })
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Do Not Disturb (DND)", style = MaterialTheme.typography.bodyMedium, color = palette.onSurface)
+                        Switch(checked = sysState.dndOn, onCheckedChange = { onToggleSystemSetting("dnd", it) })
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Phone Notifications on Watch", style = MaterialTheme.typography.bodyMedium, color = palette.onSurface)
+                        Switch(checked = sysState.notificationsOn, onCheckedChange = { onToggleSystemSetting("notifications", it) })
+                    }
+                    Button(
+                        onClick = onPushPhoneGpsTime,
+                        enabled = device.isInitialized,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("Push Phone GPS + Time to Watch") }
                 }
             }
         }

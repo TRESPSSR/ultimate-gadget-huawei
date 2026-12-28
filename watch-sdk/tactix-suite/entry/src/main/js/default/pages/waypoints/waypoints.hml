@@ -1,4 +1,4 @@
-<div class="root" style="background-color: {{bgColor}};">
+<div class="root" style="background-color: {{bgColor}};" onswipe="onRootSwipe">
     <text class="title" style="color: {{fgAccent}};">{{activeName}}</text>
     <text class="big" style="color: {{fgMain}};">{{distText}}</text>
     <text class="sub" style="color: {{fgSub}};">{{bearingText}}</text>

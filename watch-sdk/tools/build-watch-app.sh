@@ -50,6 +50,61 @@ json.dump(cfg, open(path, "w", encoding="utf-8"), indent=2)
 EOF
 fi
 
+if [ -n "${PHONE_PACKAGE:-}" ] && [ -f "$MAIN/js/default/common/bridge.js" ]; then
+  python3 - "$MAIN/js/default/common/bridge.js" "$PHONE_PACKAGE" <<'EOF'
+import re, sys
+path, phone_pkg = sys.argv[1], sys.argv[2]
+txt = open(path, encoding="utf-8").read()
+updated, count = re.subn(
+    r"var DEFAULT_PHONE_PACKAGE = '[^']*';",
+    f"var DEFAULT_PHONE_PACKAGE = '{phone_pkg}';",
+    txt,
+    count=1,
+)
+if count != 1:
+    sys.exit("ERROR: DEFAULT_PHONE_PACKAGE not found in bridge.js")
+open(path, "w", encoding="utf-8").write(updated)
+EOF
+fi
+
+python3 - "$MAIN" <<'EOF'
+import json, os, re, sys
+main = sys.argv[1]
+errors = []
+cfg = json.load(open(os.path.join(main, "config.json"), encoding="utf-8"))
+for perm in cfg.get("module", {}).get("reqPermissions", []):
+    used = perm.get("usedScene")
+    if not isinstance(used, dict):
+        errors.append(f"reqPermissions[{perm.get('name')}] missing usedScene object")
+        continue
+    ability = used.get("ability")
+    when = used.get("when")
+    if not isinstance(ability, list) or not ability:
+        errors.append(f"reqPermissions[{perm.get('name')}] usedScene.ability must be a non-empty list")
+    if when not in ("inuse", "always"):
+        errors.append(f"reqPermissions[{perm.get('name')}] usedScene.when must be 'inuse' or 'always'")
+js_root = os.path.join(main, "js")
+for root, _, files in os.walk(js_root):
+    for fn in files:
+        fp = os.path.join(root, fn)
+        rel = os.path.relpath(fp, main)
+        if fn.endswith(".js"):
+            txt = open(fp, encoding="utf-8").read()
+            if re.search(r"\brouter\.push\s*\(", txt):
+                errors.append(f"{rel}: forbidden router.push() (use router.replace())")
+            if re.search(r"\brouter\.back\s*\(", txt):
+                errors.append(f"{rel}: forbidden router.back() (use router.replace())")
+        elif fn.endswith(".hml"):
+            txt = open(fp, encoding="utf-8").read()
+            if "{{!" in txt:
+                errors.append(f"{rel}: forbidden '{{{{!' negation in Lite Wearable HML")
+if errors:
+    for e in errors:
+        print("LINT ERROR:", e, file=sys.stderr)
+    sys.exit(1)
+print("Watch SDK static lint: OK")
+EOF
+
 { read -r BUNDLE; read -r NAME; } < <(python3 - "$MAIN" <<'EOF'
 import json, sys
 main = sys.argv[1]

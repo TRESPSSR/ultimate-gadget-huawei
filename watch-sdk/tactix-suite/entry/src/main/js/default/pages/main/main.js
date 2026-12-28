@@ -13,13 +13,14 @@ export default {
         lon: 0,
         alt: 0,
         gpsOk: false,
+        gpsSource: '',
         gpsLabel: '1-FIX WAIT',
         p2pLabel: 'P2P INIT',
         battPct: -1,
         battText: '--% --',
         mgrsText: 'NO GPS FIX',
         coordText: '0.00000, 0.00000',
-        status: 'Ready v2.0',
+        status: 'Ready v2.1',
         nvg: false,
         nvgBright: 5,
         stealth: false,
@@ -70,6 +71,29 @@ export default {
                 self.status = 'Synced ' + msg.wps.length + ' WPs';
             } else if (msg.t === 'tactix_wp_ok') {
                 self.status = 'Phone saved ' + (msg.name || 'WP');
+            } else if (msg.t === 'tactix_gps') {
+                var glat = Number(msg.lat);
+                var glon = Number(msg.lon);
+                if (isFinite(glat) && isFinite(glon) && (Math.abs(glat) > 0.0001 || Math.abs(glon) > 0.0001)) {
+                    if (self.gpsSource !== 'watch' || !self.gpsOk) {
+                        self.lat = glat;
+                        self.lon = glon;
+                        self.alt = Number(msg.alt) || self.alt;
+                        self.gpsOk = true;
+                        self.gpsSource = 'phone';
+                        self.gpsLabel = 'PHN GPS';
+                        self.updateCoords();
+                        self.refreshTheme();
+                        self.persistState();
+                        self.status = 'Phone GPS synced';
+                    }
+                }
+            } else if (msg.t === 'tactix_sys_state') {
+                if (typeof msg.leds !== 'undefined') {
+                    self.sensorsOff = !msg.leds;
+                    self.refreshBattery();
+                    self.status = 'Sys: LED ' + (msg.leds ? 'ON' : 'OFF');
+                }
             } else if (msg.t === 'tactix_cfg') {
                 if (typeof msg.nvg !== 'undefined') self.nvg = !!msg.nvg;
                 if (typeof msg.nvgBright === 'number') self.nvgBright = msg.nvgBright;
@@ -107,12 +131,27 @@ export default {
     },
     onShow: function () {
         var self = this;
+        self.refreshTheme();
+        sensors.applyDisplayProfile(self.nvg, self.nvgBright);
+        self.startLink();
+        self.applyGpsMode();
+        self.refreshBattery();
         store.loadState(function (st) {
+            var prevGpsMode = self.gpsMode;
+            var prevStealth = self.stealth;
+            var prevNvg = self.nvg;
+            var prevBright = self.nvgBright;
             self.applyStateObj(st);
             self.refreshTheme();
-            sensors.applyDisplayProfile(self.nvg, self.nvgBright);
-            self.startLink();
-            self.applyGpsMode();
+            if (self.nvg !== prevNvg || self.nvgBright !== prevBright) {
+                sensors.applyDisplayProfile(self.nvg, self.nvgBright);
+            }
+            if (self.stealth !== prevStealth) {
+                self.startLink();
+            }
+            if (self.gpsMode !== prevGpsMode || self.stealth !== prevStealth) {
+                self.applyGpsMode();
+            }
             self.refreshBattery();
         });
         store.loadWaypoints(function (list) {
@@ -129,6 +168,7 @@ export default {
             this.timerId = null;
         }
         sensors.unsubscribeGps();
+        bridge.stop();
     },
     onDestroy: function () {
         this.onHide();
@@ -213,7 +253,7 @@ export default {
                 self.p2pLabel = 'P2P OK';
                 bridge.send({
                     t: 'tactix_hello',
-                    ver: '2.0',
+                    ver: '2.1',
                     gps: self.gpsOk,
                     batt: self.battPct,
                     nvg: self.nvg ? 1 : 0,
@@ -253,6 +293,7 @@ export default {
         this.lon = d.longitude || 0;
         this.alt = d.altitude || 0;
         this.gpsOk = true;
+        this.gpsSource = 'watch';
         var modeTag = this.gpsMode === 'cont' ? 'C ' : '1F ';
         this.gpsLabel = modeTag + Math.round(d.accuracy || 0) + 'm';
         this.updateCoords();
@@ -260,6 +301,16 @@ export default {
         if (!this.stealth) {
             this.persistState();
         }
+    },
+    refreshGps: function () {
+        var self = this;
+        self.status = 'Refreshing GPS...';
+        self.gpsSource = '';
+        self.applyGpsMode();
+        if (!self.stealth) {
+            bridge.send({ t: 'tactix_gps_req' });
+        }
+        sensors.vibrate('short');
     },
     refreshBattery: function () {
         var self = this;
@@ -361,10 +412,10 @@ export default {
         }
         sensors.vibrate('short');
     },
-    openMap: function () { router.push({ uri: 'pages/map/map' }); },
-    openWaypoints: function () { router.push({ uri: 'pages/waypoints/waypoints' }); },
-    openCompass: function () { router.push({ uri: 'pages/compass/compass' }); },
-    openTimers: function () { router.push({ uri: 'pages/timers/timers' }); },
-    openTools: function () { router.push({ uri: 'pages/tools/tools' }); },
-    openOpsec: function () { router.push({ uri: 'pages/opsec/opsec' }); }
+    openMap: function () { router.replace({ uri: 'pages/map/map' }); },
+    openWaypoints: function () { router.replace({ uri: 'pages/waypoints/waypoints' }); },
+    openCompass: function () { router.replace({ uri: 'pages/compass/compass' }); },
+    openTimers: function () { router.replace({ uri: 'pages/timers/timers' }); },
+    openTools: function () { router.replace({ uri: 'pages/tools/tools' }); },
+    openOpsec: function () { router.replace({ uri: 'pages/opsec/opsec' }); }
 };

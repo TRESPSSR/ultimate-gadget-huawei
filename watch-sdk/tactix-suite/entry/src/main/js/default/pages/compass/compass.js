@@ -1,4 +1,5 @@
 import router from '@system.router';
+import bridge from '../../common/bridge.js';
 import geo from '../../common/geo.js';
 import store from '../../common/store.js';
 import sensors from '../../common/sensors.js';
@@ -41,12 +42,40 @@ export default {
         store.loadState(function (st) {
             self.loadFromState(st);
         });
+        bridge.listen(function (msg) {
+            if (!msg || !msg.t || self.stealth) return;
+            if (msg.t === 'tactix_gps') {
+                var glat = Number(msg.lat);
+                var glon = Number(msg.lon);
+                if (isFinite(glat) && isFinite(glon) && (Math.abs(glat) > 0.0001 || Math.abs(glon) > 0.0001)) {
+                    self.lat = glat;
+                    self.lon = glon;
+                    if (typeof msg.alt === 'number' && isFinite(msg.alt)) self.alt = msg.alt;
+                    self.updateCelestial();
+                    if (self.lastHpa > 0) {
+                        self.qnh = self.lastHpa / Math.pow(1 - self.alt / 44330.0, 5.255);
+                        if (self.qnh < 940) self.qnh = 940;
+                        if (self.qnh > 1060) self.qnh = 1060;
+                        self.updateBaroText();
+                    }
+                    self.drText = 'PHN GPS @ ' + Math.round(self.alt) + 'm';
+                }
+            }
+        });
     },
     onShow: function () {
         var self = this;
+        sensors.applyDisplayProfile(self.nvg, self.nvgBright);
+        if (!self.stealth) {
+            bridge.start();
+        }
         store.loadState(function (st) {
+            var prevStealth = self.stealth;
             self.loadFromState(st);
             sensors.applyDisplayProfile(self.nvg, self.nvgBright);
+            if (!self.stealth && self.stealth !== prevStealth) {
+                bridge.start();
+            }
         });
         sensors.subscribeCompass(function (deg) {
             var norm = ((deg % 360) + 360) % 360;
@@ -72,6 +101,7 @@ export default {
     onHide: function () {
         sensors.unsubscribeCompass();
         sensors.unsubscribeBarometer();
+        bridge.stop();
     },
     loadFromState: function (st) {
         if (!st) return;
@@ -153,7 +183,12 @@ export default {
             self.drText = 'QNH cal @ ' + Math.round(self.alt) + 'm';
             sensors.vibrate('short');
         }, function (err) {
-            self.drText = 'CAL fail: ' + err;
+            if (!self.stealth) {
+                bridge.send({ t: 'tactix_gps_req' });
+                self.drText = 'CAL: asking Phone GPS...';
+            } else {
+                self.drText = 'CAL fail: ' + err;
+            }
         });
     },
     lockDr: function () {
@@ -193,5 +228,6 @@ export default {
         this.sunText = 'Rise ' + info.sunrise + ' · Set ' + info.sunset;
         this.moonText = 'Dawn ' + info.dawn + ' · ' + info.moon;
     },
-    goBack: function () { router.back(); }
+    onRootSwipe: function (e) { if (e && e.direction === 'right') this.goBack(); },
+    goBack: function () { router.replace({ uri: 'pages/main/main' }); }
 };

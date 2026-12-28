@@ -3,10 +3,10 @@
         <text class="clock" style="color: {{fgMain}};">{{localTime}}</text>
         <text class="zulu" style="color: {{fgSub}};">{{zuluTime}}Z</text>
     </div>
-    <text class="mgrs" style="color: {{fgAccent}};">{{mgrsText}}</text>
+    <text class="mgrs" style="color: {{fgAccent}};" onclick="refreshGps">{{mgrsText}}</text>
     <text class="coord" style="color: {{fgSub}};">{{coordText}}</text>
     <div class="pills">
-        <text class="pill" style="color: {{fgGps}};">{{gpsLabel}}</text>
+        <text class="pill" style="color: {{fgGps}};" onclick="refreshGps">{{gpsLabel}}</text>
         <text class="pill" style="color: {{fgLink}};">{{p2pLabel}}</text>
         <text class="pill" style="color: {{fgSub}};">{{battText}}</text>
     </div>

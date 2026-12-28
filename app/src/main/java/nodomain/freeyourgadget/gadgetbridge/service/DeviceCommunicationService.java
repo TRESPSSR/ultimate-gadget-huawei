@@ -413,6 +413,8 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         huaweiDevFilter.addAction(HuaweiDevEvents.CMD_TACTIX_PUSH_TIMER);
         huaweiDevFilter.addAction(HuaweiDevEvents.CMD_TACTIX_PUSH_CFG);
         huaweiDevFilter.addAction(HuaweiDevEvents.CMD_TACTIX_KILL_SWITCH);
+        huaweiDevFilter.addAction(HuaweiDevEvents.CMD_TACTIX_SYS_SET);
+        huaweiDevFilter.addAction(HuaweiDevEvents.CMD_TACTIX_PUSH_GPS_TIME);
         LocalBroadcastManager.getInstance(this).registerReceiver(huaweiDevInternalReceiver, huaweiDevFilter);
     }
 
@@ -1359,6 +1361,19 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                     boolean wipeWatch = intent.getBooleanExtra(HuaweiDevEvents.EXTRA_TACTIX_WIPE_WATCH, true);
                     boolean wipePhone = intent.getBooleanExtra(HuaweiDevEvents.EXTRA_TACTIX_WIPE_PHONE, true);
                     TactixOpsecController.INSTANCE.executeKillSwitch(context, sp, wipeWatch, wipePhone);
+                    break;
+                }
+                case HuaweiDevEvents.CMD_TACTIX_SYS_SET: {
+                    String key = intent.getStringExtra(HuaweiDevEvents.EXTRA_TACTIX_SYS_KEY);
+                    boolean value = intent.getBooleanExtra(HuaweiDevEvents.EXTRA_TACTIX_SYS_VALUE, false);
+                    if (key != null && !key.isEmpty()) {
+                        TactixOpsecController.INSTANCE.applyWatchSystemSetting(context, sp, key, value);
+                    }
+                    break;
+                }
+                case HuaweiDevEvents.CMD_TACTIX_PUSH_GPS_TIME: {
+                    String watchPkg = TactixStore.getWatchBundleId(context);
+                    new Thread(() -> TactixOpsecController.INSTANCE.pushPhoneGpsAndTimeSummary(context, sp, watchPkg, null), "TactixGpsPush").start();
                     break;
                 }
                 default:

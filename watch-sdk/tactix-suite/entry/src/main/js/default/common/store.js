@@ -1,5 +1,6 @@
-// Safe @system.file storage wrapper for Lite Wearable (avoids @system.storage 128-char value cap).
+// Safe @system.file storage wrapper for Lite Wearable with @system.storage mirror fallback.
 var fileApi = null;
+var storageApi = null;
 var memCache = {};
 
 function getFileApi() {
@@ -12,6 +13,67 @@ function getFileApi() {
     return fileApi || null;
 }
 
+function getStorageApi() {
+    if (storageApi !== null) return storageApi || null;
+    try {
+        storageApi = (typeof requireModule === 'function' ? requireModule('@system.storage') : null) || false;
+    } catch (e) {
+        storageApi = false;
+    }
+    return storageApi || null;
+}
+
+function storageKeyForUri(uri) {
+    if (uri === STATE_URI) return 'tx_st';
+    if (uri === TIMERS_URI) return 'tx_tm';
+    if (uri === META_URI) return 'tx_mt';
+    return '';
+}
+
+function packMirrorText(uri, obj, text) {
+    if (uri === STATE_URI && obj && typeof obj === 'object') {
+        var c = {
+            n: obj.nvg ? 1 : 0,
+            b: obj.nvgBright || 5,
+            s: obj.stealth ? 1 : 0,
+            g: obj.gpsMode || 'oneshot',
+            o: obj.sensorsOff ? 1 : 0,
+            z: obj.zoom || 14,
+            q: Math.round((obj.qnh || 1013.25) * 10) / 10,
+            a: obj.stealth ? 0 : Math.round((obj.lat || 0) * 100000) / 100000,
+            l: obj.stealth ? 0 : Math.round((obj.lon || 0) * 100000) / 100000,
+            e: obj.stealth ? 0 : Math.round(obj.alt || 0)
+        };
+        try {
+            var packed = JSON.stringify(c);
+            return packed.length <= 120 ? packed : '';
+        } catch (e) {
+            return '';
+        }
+    }
+    return text.length <= 120 ? text : '';
+}
+
+function unpackMirrorText(uri, txt) {
+    var parsed = JSON.parse(txt);
+    if (uri === STATE_URI && parsed && typeof parsed === 'object' && typeof parsed.n !== 'undefined') {
+        return {
+            nvg: !!parsed.n,
+            nvgBright: parsed.b || 5,
+            stealth: !!parsed.s,
+            gpsMode: parsed.g || 'oneshot',
+            sensorsOff: !!parsed.o,
+            zoom: parsed.z || 14,
+            qnh: parsed.q || 1013.25,
+            lat: parsed.s ? 0 : (parsed.a || 0),
+            lon: parsed.s ? 0 : (parsed.l || 0),
+            alt: parsed.s ? 0 : (parsed.e || 0),
+            mgrsPrec: 5
+        };
+    }
+    return parsed;
+}
+
 function writeJson(uri, obj, done) {
     var text = '';
     try {
@@ -21,30 +83,94 @@ function writeJson(uri, obj, done) {
         return;
     }
     memCache[uri] = text;
+    var sk = storageKeyForUri(uri);
+    var st = sk ? getStorageApi() : null;
+    if (st && st.set) {
+        var mirror = packMirrorText(uri, obj, text);
+        if (mirror) {
+            try {
+                st.set({ key: sk, value: mirror, success: function () {}, fail: function () {} });
+            } catch (es) {}
+        }
+    }
     var api = getFileApi();
     if (!api || !api.writeText) {
         if (done) done(false);
         return;
     }
+    var settled = false;
+    var guard = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        if (done) done(false);
+    }, 500);
+    function finishWrite(ok) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(guard);
+        if (done) done(ok);
+    }
     try {
         api.writeText({
             uri: uri,
             text: text,
-            success: function () { if (done) done(true); },
-            fail: function () { if (done) done(false); }
+            success: function () { finishWrite(true); },
+            fail: function () { finishWrite(false); }
         });
     } catch (e2) {
-        if (done) done(false);
+        finishWrite(false);
     }
 }
 
 function readJson(uri, fallback, done) {
+    var settled = false;
+    var guard = setTimeout(function () {
+        finish(fallback, false);
+    }, 500);
+    function finish(val, ok) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(guard);
+        done(val, ok);
+    }
+    function tryStorageFallback() {
+        if (memCache[uri]) {
+            try {
+                finish(JSON.parse(memCache[uri]), true);
+                return;
+            } catch (e) {}
+        }
+        var sk = storageKeyForUri(uri);
+        var st = sk ? getStorageApi() : null;
+        if (!st || !st.get) {
+            finish(fallback, false);
+            return;
+        }
+        try {
+            st.get({
+                key: sk,
+                success: function (data) {
+                    var txt = typeof data === 'string' ? data : (data && data.value ? data.value : '');
+                    if (!txt) {
+                        finish(fallback, false);
+                        return;
+                    }
+                    try {
+                        finish(unpackMirrorText(uri, txt), true);
+                    } catch (e2) {
+                        finish(fallback, false);
+                    }
+                },
+                fail: function () { finish(fallback, false); }
+            });
+        } catch (e3) {
+            finish(fallback, false);
+        }
+    }
+
     var api = getFileApi();
     if (!api || !api.readText) {
-        if (memCache[uri]) {
-            try { done(JSON.parse(memCache[uri]), true); return; } catch (e) {}
-        }
-        done(fallback, false);
+        tryStorageFallback();
         return;
     }
     try {
@@ -53,21 +179,22 @@ function readJson(uri, fallback, done) {
             success: function (data) {
                 try {
                     var txt = data && data.text ? data.text : '';
+                    if (!txt) {
+                        tryStorageFallback();
+                        return;
+                    }
                     memCache[uri] = txt;
-                    done(txt ? JSON.parse(txt) : fallback, true);
+                    finish(JSON.parse(txt), true);
                 } catch (e2) {
-                    done(fallback, false);
+                    tryStorageFallback();
                 }
             },
             fail: function () {
-                if (memCache[uri]) {
-                    try { done(JSON.parse(memCache[uri]), true); return; } catch (e3) {}
-                }
-                done(fallback, false);
+                tryStorageFallback();
             }
         });
     } catch (e4) {
-        done(fallback, false);
+        tryStorageFallback();
     }
 }
 
@@ -187,6 +314,15 @@ function deleteUri(api, uri) {
 
 function wipeAll(cb) {
     memCache = {};
+    var st = getStorageApi();
+    if (st && st.delete) {
+        var sks = ['tx_st', 'tx_tm', 'tx_mt'];
+        for (var s = 0; s < sks.length; s++) {
+            try {
+                st.delete({ key: sks[s], success: function () {}, fail: function () {} });
+            } catch (es) {}
+        }
+    }
     var api = getFileApi();
     var targets = [
         WPS_URI, META_URI, STATE_URI, TIMERS_URI, BATT_URI, PROBE_URI,

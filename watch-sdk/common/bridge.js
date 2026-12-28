@@ -8,7 +8,7 @@
  *  - Keep JSON messages <= 1000 UTF-8 bytes; use P2P type-7 files for map tiles & larger payloads.
  */
 
-var DEFAULT_PHONE_PACKAGE = 'nodomain.freeyourgadget.gadgetbridge';
+var DEFAULT_PHONE_PACKAGE = 'com.qtekfun.ultimategadget.play';
 // Matches UltimateGadget's HuaweiCustomAppRegistry.DEFAULT_PHONE_FINGERPRINT
 var DEFAULT_PHONE_FINGERPRINT = 'CA612C488CBB19EE1601EAFFFE084ED6AC674AF264A861D9101CF1A3A191693E';
 var STEP_DELAY = 60;
@@ -25,6 +25,7 @@ var stealth = false;
 var msgListener = null;
 var fileListener = null;
 var queue = [];
+var startWaiters = [];
 
 function noop() {}
 
@@ -100,6 +101,14 @@ function deliver(item) {
     }
 }
 
+function notifyStartWaiters(problem) {
+    var waiters = startWaiters;
+    startWaiters = [];
+    for (var i = 0; i < waiters.length; i++) {
+        if (waiters[i]) waiters[i](problem);
+    }
+}
+
 function giveUp(report, problem) {
     starting = false;
     failed = true;
@@ -108,7 +117,10 @@ function giveUp(report, problem) {
     for (var i = 0; i < pending.length; i++) {
         if (pending[i].done) pending[i].done(false, problem);
     }
-    if (report) report(problem);
+    notifyStartWaiters(problem);
+    if (report && startWaiters.length === 0) {
+        // already notified via startWaiters when queued
+    }
 }
 
 function configure(opts) {
@@ -122,6 +134,7 @@ function start(report) {
     if (stealth) {
         ready = false;
         starting = false;
+        notifyStartWaiters('stealth');
         report('stealth');
         return;
     }
@@ -129,6 +142,7 @@ function start(report) {
         report('');
         return;
     }
+    startWaiters.push(report);
     if (starting) {
         return;
     }
@@ -161,24 +175,27 @@ function start(report) {
                     wearengine.setPackageName({ appName: phonePackage, complete: noop, fail: noop });
                     wearengine.setFingerprint({ appName: phonePackage, appCert: phoneFingerprint, complete: noop, fail: noop });
                 } catch (e3) {
-                    report('pkg err');
+                    notifyStartWaiters('pkg err');
                 }
             }
             later(function () {
+                if (stealth || !starting) {
+                    return;
+                }
                 api = version >= 401 && wearengine ? wearengine : (typeof FeatureAbility !== 'undefined' ? FeatureAbility : wearengine);
                 if (!api || !api.subscribeMsg) {
-                    giveUp(report, 'no P2P API');
+                    giveUp(null, 'no P2P API');
                     return;
                 }
                 try {
                     api.subscribeMsg({
                         success: receive,
                         fail: function () {
-                            report('sub fail');
+                            notifyStartWaiters('sub fail');
                         }
                     });
                 } catch (e4) {
-                    giveUp(report, 'sub err');
+                    giveUp(null, 'sub err');
                     return;
                 }
                 ready = true;
@@ -188,10 +205,23 @@ function start(report) {
                 for (var i = 0; i < pending.length; i++) {
                     deliver(pending[i]);
                 }
-                report('');
+                notifyStartWaiters('');
             });
         });
     });
+}
+
+function stop() {
+    msgListener = null;
+    fileListener = null;
+    ready = false;
+    starting = false;
+    startWaiters = [];
+    if (api && api.unsubscribeMsg) {
+        try {
+            api.unsubscribeMsg();
+        } catch (e) {}
+    }
 }
 
 function setStealth(on) {
@@ -199,6 +229,7 @@ function setStealth(on) {
     if (stealth) {
         ready = false;
         starting = false;
+        notifyStartWaiters('stealth');
         var pending = queue;
         queue = [];
         for (var i = 0; i < pending.length; i++) {
@@ -222,6 +253,9 @@ function send(message, done) {
         if (done) done(false, 'not ready');
     } else {
         queue.push({ message: message, done: done });
+        if (!starting) {
+            start();
+        }
     }
 }
 
@@ -232,6 +266,7 @@ function isReady() {
 export default {
     configure: configure,
     start: start,
+    stop: stop,
     isReady: isReady,
     setStealth: setStealth,
     isStealth: isStealth,

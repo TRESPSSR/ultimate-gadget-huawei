@@ -21,6 +21,7 @@ import org.junit.Test;
 
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.HuaweiAppManager;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.HuaweiP2PCustomAppBridge;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.HuaweiP2PDevAssistApp;
 
 public class HuaweiP2PCustomAppBridgeTest {
 
@@ -61,5 +62,17 @@ public class HuaweiP2PCustomAppBridgeTest {
 
         String unknown = HuaweiAppManager.buildInstallFailureHint(-1);
         Assert.assertTrue(unknown.contains("103"));
+    }
+
+    @Test
+    public void testDescribeDevEcoErrorCodes() {
+        Assert.assertTrue(HuaweiP2PDevAssistApp.describeDevEcoError(23).toLowerCase().contains("signature"));
+        Assert.assertTrue(HuaweiP2PDevAssistApp.describeDevEcoError(27).toLowerCase().contains("permission"));
+        Assert.assertTrue(HuaweiP2PDevAssistApp.describeDevEcoError(28).toLowerCase().contains("downgrade"));
+        Assert.assertTrue(HuaweiP2PDevAssistApp.describeDevEcoError(40).toLowerCase().contains("config"));
+        Assert.assertTrue(HuaweiP2PDevAssistApp.describeDevEcoError(46).toLowerCase().contains("usedscene"));
+        Assert.assertTrue(HuaweiP2PDevAssistApp.describeDevEcoError(47).toLowerCase().contains("profile"));
+        Assert.assertTrue(HuaweiP2PDevAssistApp.describeDevEcoError(103).contains("103"));
+        Assert.assertEquals("", HuaweiP2PDevAssistApp.describeDevEcoError(999));
     }
 }

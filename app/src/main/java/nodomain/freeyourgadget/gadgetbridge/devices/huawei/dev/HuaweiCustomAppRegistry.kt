@@ -336,7 +336,14 @@ object HuaweiCustomAppRegistry {
     }
 
     @JvmStatic
-    fun recordDiscoveredApp(context: Context, watchPackage: String?, watchFingerprint: String?) {
+    @JvmOverloads
+    fun recordDiscoveredApp(
+        context: Context,
+        watchPackage: String?,
+        watchFingerprint: String?,
+        phonePackage: String? = null,
+        phoneFingerprint: String? = null,
+    ) {
         val pkg = watchPackage?.trim()?.takeIf { it.isNotEmpty() } ?: return
         if (!isAutoDiscoverEnabled(context)) return
         upsertApp(
@@ -344,6 +351,8 @@ object HuaweiCustomAppRegistry {
             CustomWatchApp(
                 watchPackage = pkg,
                 watchFingerprint = watchFingerprint?.trim() ?: "",
+                phonePackageOverride = phonePackage?.trim().orEmpty(),
+                phoneFingerprintOverride = phoneFingerprint?.trim().orEmpty(),
                 lastSeenMs = System.currentTimeMillis(),
             ),
         )

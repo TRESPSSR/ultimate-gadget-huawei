@@ -143,7 +143,7 @@ public class HuaweiP2PCustomAppBridge {
         switch (packet.cmdId) {
             case 1: { // PING from watch app
                 if (ctx != null) {
-                    HuaweiCustomAppRegistry.recordDiscoveredApp(ctx, srcPkg, srcFp);
+                    HuaweiCustomAppRegistry.recordDiscoveredApp(ctx, srcPkg, srcFp, dstPkg, dstFp);
                     if (HuaweiCustomAppRegistry.shouldAutoAck(ctx, srcPkg)) {
                         manager.sendAck(packet.sequenceId, dstPkg, srcPkg, ACK_PING_OK);
                     }
@@ -156,7 +156,7 @@ public class HuaweiP2PCustomAppBridge {
                 byte[] data = packet.respData != null ? packet.respData : new byte[0];
                 String preview = decodePayloadPreview(data);
                 if (ctx != null) {
-                    HuaweiCustomAppRegistry.recordDiscoveredApp(ctx, srcPkg, srcFp);
+                    HuaweiCustomAppRegistry.recordDiscoveredApp(ctx, srcPkg, srcFp, dstPkg, dstFp);
                     if (HuaweiCustomAppRegistry.shouldAutoAck(ctx, srcPkg)) {
                         manager.sendAck(packet.sequenceId, dstPkg, srcPkg, ACK_DATA_OK);
                     }
@@ -232,7 +232,7 @@ public class HuaweiP2PCustomAppBridge {
 
         String savedPath = "";
         if (ctx != null) {
-            HuaweiCustomAppRegistry.recordDiscoveredApp(ctx, srcPkg, srcFp);
+            HuaweiCustomAppRegistry.recordDiscoveredApp(ctx, srcPkg, srcFp, dstPkg, safe(dstFingerprint));
             File dir = new File(ctx.getCacheDir(), RECEIVED_FILES_DIR);
             if (dir.exists() || dir.mkdirs()) {
                 File outFile = new File(dir, System.currentTimeMillis() + "_" + safeName);

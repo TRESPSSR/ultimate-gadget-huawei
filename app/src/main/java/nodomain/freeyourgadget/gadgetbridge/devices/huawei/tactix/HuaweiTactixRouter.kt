@@ -22,6 +22,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.slf4j.LoggerFactory
 import java.nio.charset.StandardCharsets
+import java.util.Calendar
 import java.util.concurrent.Executors
 
 /**
@@ -130,6 +131,43 @@ object HuaweiTactixRouter {
                     .put("z", TactixStore.getDefaultZoom(ctx))
                     .toString()
                 bridge.sendMessage(watchPkg, watchFp, null, null, reply.toByteArray(StandardCharsets.UTF_8), null, null)
+                pushWatchSystemState(ctx, sp, watchPkg, watchFp)
+                if (!TactixStore.isStealthMode(ctx)) {
+                    TactixOpsecController.pushPhoneGpsAndTime(ctx, sp, watchPkg, watchFp)
+                }
+            }
+            "tactix_gps_req" -> {
+                if (!TactixStore.isStealthMode(ctx)) {
+                    TactixOpsecController.pushPhoneGpsAndTime(ctx, sp, watchPkg, watchFp)
+                }
+            }
+            "tactix_sys_req" -> {
+                pushWatchSystemState(ctx, sp, watchPkg, watchFp)
+            }
+            "tactix_sys_set" -> {
+                val key = json.optString("key", "")
+                val enabled = json.optInt("val", 0) == 1
+                if (key.isNotBlank()) {
+                    TactixOpsecController.applyWatchSystemSetting(ctx, sp, key, enabled)
+                }
+            }
+            "tactix_alarm_set" -> {
+                val mins = json.optInt("mins", 30).coerceIn(1, 1440)
+                val label = json.optString("label", "TACTIX +${mins}m")
+                val cal = Calendar.getInstance().apply { add(Calendar.MINUTE, mins) }
+                val res = TactixOpsecController.scheduleSilentWatchAlarm(
+                    ctx,
+                    sp.device,
+                    cal.get(Calendar.HOUR_OF_DAY),
+                    cal.get(Calendar.MINUTE),
+                    label,
+                )
+                val reply = JSONObject()
+                    .put("t", "tactix_alarm_ok")
+                    .put("ok", res.isSuccess)
+                    .put("msg", res.getOrElse { it.message ?: "Alarm fail" }.take(28))
+                    .toString()
+                bridge.sendMessage(watchPkg, watchFp, null, null, reply.toByteArray(StandardCharsets.UTF_8), null, null)
             }
             "tactix_status" -> {
                 val batt = json.optInt("batt", -1)
@@ -179,6 +217,43 @@ object HuaweiTactixRouter {
                 val reply = JSONObject()
                     .put("t", "tactix_wp_ok")
                     .put("name", name.take(24))
+                    .toString()
+                bridge.sendMessage(watchPkg, watchFp, null, null, reply.toByteArray(StandardCharsets.UTF_8), null, null)
+                pushWatchSystemState(ctx, sp, watchPkg, watchFp)
+                if (!TactixStore.isStealthMode(ctx)) {
+                    TactixOpsecController.pushPhoneGpsAndTime(ctx, sp, watchPkg, watchFp)
+                }
+            }
+            "tactix_gps_req" -> {
+                if (!TactixStore.isStealthMode(ctx)) {
+                    TactixOpsecController.pushPhoneGpsAndTime(ctx, sp, watchPkg, watchFp)
+                }
+            }
+            "tactix_sys_req" -> {
+                pushWatchSystemState(ctx, sp, watchPkg, watchFp)
+            }
+            "tactix_sys_set" -> {
+                val key = json.optString("key", "")
+                val enabled = json.optInt("val", 0) == 1
+                if (key.isNotBlank()) {
+                    TactixOpsecController.applyWatchSystemSetting(ctx, sp, key, enabled)
+                }
+            }
+            "tactix_alarm_set" -> {
+                val mins = json.optInt("mins", 30).coerceIn(1, 1440)
+                val label = json.optString("label", "TACTIX +${mins}m")
+                val cal = Calendar.getInstance().apply { add(Calendar.MINUTE, mins) }
+                val res = TactixOpsecController.scheduleSilentWatchAlarm(
+                    ctx,
+                    sp.device,
+                    cal.get(Calendar.HOUR_OF_DAY),
+                    cal.get(Calendar.MINUTE),
+                    label,
+                )
+                val reply = JSONObject()
+                    .put("t", "tactix_alarm_ok")
+                    .put("ok", res.isSuccess)
+                    .put("msg", res.getOrElse { it.message ?: "Alarm fail" }.take(28))
                     .toString()
                 bridge.sendMessage(watchPkg, watchFp, null, null, reply.toByteArray(StandardCharsets.UTF_8), null, null)
             }
@@ -307,6 +382,48 @@ object HuaweiTactixRouter {
         val compact = TactixStore.buildCompactWaypointsJson(ctx)
         bridge.sendMessage(watchPkg, watchFp, null, null, compact.toByteArray(StandardCharsets.UTF_8), null, null)
         TactixStore.setLastWatchStatus(ctx, "Waypoints synced (${TactixStore.getWaypoints(ctx).size})")
+    }
+
+    fun pushWatchSystemState(
+        ctx: Context,
+        sp: HuaweiSupportProvider,
+        watchPkg: String = TactixStore.getWatchBundleId(ctx),
+        watchFp: String? = null,
+    ) {
+        val bridge = sp.huaweiP2PCustomAppBridge ?: return
+        val st = TactixOpsecController.readWatchSystemState(ctx, sp.device.address)
+        val payload = JSONObject()
+            .put("t", "tactix_sys_state")
+            .put("leds", if (st.opticalLedsOn) 1 else 0)
+            .put("lift", if (st.liftWakeOn) 1 else 0)
+            .put("dnd", if (st.dndOn) 1 else 0)
+            .put("notif", if (st.notificationsOn) 1 else 0)
+            .put("disc", if (st.disconnectAlertOn) 1 else 0)
+            .toString()
+        bridge.sendMessage(watchPkg, watchFp, null, null, payload.toByteArray(StandardCharsets.UTF_8), null, null)
+    }
+
+    fun pushPhoneGps(
+        ctx: Context,
+        sp: HuaweiSupportProvider,
+        lat: Double,
+        lon: Double,
+        alt: Double,
+        acc: Float,
+        src: String,
+        watchPkg: String = TactixStore.getWatchBundleId(ctx),
+        watchFp: String? = null,
+    ) {
+        val bridge = sp.huaweiP2PCustomAppBridge ?: return
+        val payload = JSONObject()
+            .put("t", "tactix_gps")
+            .put("lat", Math.round(lat * 1_000_000.0) / 1_000_000.0)
+            .put("lon", Math.round(lon * 1_000_000.0) / 1_000_000.0)
+            .put("alt", Math.round(alt))
+            .put("acc", Math.round(acc))
+            .put("src", src.take(12))
+            .toString()
+        bridge.sendMessage(watchPkg, watchFp, null, null, payload.toByteArray(StandardCharsets.UTF_8), null, null)
     }
 
     fun pushWatchConfig(

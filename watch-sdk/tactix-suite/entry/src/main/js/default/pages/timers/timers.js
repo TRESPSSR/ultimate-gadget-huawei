@@ -1,4 +1,5 @@
 import router from '@system.router';
+import bridge from '../../common/bridge.js';
 import geo from '../../common/geo.js';
 import store from '../../common/store.js';
 import sensors from '../../common/sensors.js';
@@ -16,6 +17,7 @@ export default {
     data: {
         nvg: false,
         nvgBright: 5,
+        stealth: false,
         durationSec: 1800,
         remainingSec: 1800,
         endAtMs: 0,
@@ -39,19 +41,36 @@ export default {
         store.loadState(function (st) {
             self.nvg = !!st.nvg;
             self.nvgBright = st.nvgBright || 5;
+            self.stealth = !!st.stealth;
+            bridge.setStealth(self.stealth);
             self.refreshTheme();
         });
         store.loadTimers(function (t) {
             self.loadTimerObj(t);
         });
+        bridge.listen(function (msg) {
+            if (!msg || !msg.t) return;
+            if (msg.t === 'tactix_alarm_ok') {
+                self.shiftText = msg.ok ? (msg.msg || 'WATCH ALM SET') : 'ALM FAIL';
+                sensors.vibrate('short');
+            }
+        });
     },
     onShow: function () {
         var self = this;
+        self.refreshTheme();
+        sensors.applyDisplayProfile(self.nvg, self.nvgBright);
+        if (!self.stealth) {
+            bridge.start();
+        }
         store.loadState(function (st) {
             self.nvg = !!st.nvg;
             self.nvgBright = st.nvgBright || 5;
+            self.stealth = !!st.stealth;
+            bridge.setStealth(self.stealth);
             self.refreshTheme();
             sensors.applyDisplayProfile(self.nvg, self.nvgBright);
+            if (!self.stealth) bridge.start();
         });
         store.loadTimers(function (t) {
             self.loadTimerObj(t);
@@ -66,6 +85,7 @@ export default {
             clearInterval(this.tickId);
             this.tickId = null;
         }
+        bridge.stop();
     },
     onDestroy: function () {
         this.onHide();
@@ -181,8 +201,20 @@ export default {
         this.syncLabels();
         sensors.vibrate('short');
     },
+    setWatchAlarm: function () {
+        if (this.stealth) {
+            this.shiftText = 'Stealth: offline';
+            return;
+        }
+        var base = this.remainingSec > 0 ? this.remainingSec : this.durationSec;
+        var mins = Math.max(1, Math.round(base / 60));
+        bridge.send({ t: 'tactix_alarm_set', mins: mins, label: 'TACTIX +' + mins + 'm' });
+        this.shiftText = 'ALM +' + mins + 'm SENT';
+        sensors.vibrate('short');
+    },
     testVib: function () {
         sensors.vibrate('triple');
     },
-    goBack: function () { router.back(); }
+    onRootSwipe: function (e) { if (e && e.direction === 'right') this.goBack(); },
+    goBack: function () { router.replace({ uri: 'pages/main/main' }); }
 };

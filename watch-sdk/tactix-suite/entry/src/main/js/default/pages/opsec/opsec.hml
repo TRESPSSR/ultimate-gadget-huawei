@@ -1,4 +1,4 @@
-<div class="root" style="background-color: {{bgColor}};">
+<div class="root" style="background-color: {{bgColor}};" onswipe="onRootSwipe">
     <text class="header" style="color: {{fgAccent}};">{{battHeader}}</text>
     <text class="est" style="color: {{fgMain}};">{{estDetail}}</text>
     <text class="obs" if="{{obsDetail}}" style="color: {{fgSub}};">{{obsDetail}}</text>
@@ -9,8 +9,15 @@
         <input type="button" value="+" class="btn-sm" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="brightUp" />
     </div>
     <div class="row">
-        <input type="button" value="{{stealthLabel}}" class="btn-half" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="toggleStealth" />
-        <input type="button" value="{{gpsLabel}}" class="btn-half" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="cycleGps" />
+        <input type="button" value="{{stealthLabel}}" class="btn-third" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="toggleStealth" />
+        <input type="button" value="{{gpsLabel}}" class="btn-third" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="cycleGps" />
+        <input type="button" value="PHN GPS" class="btn-third" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="requestPhoneGps" />
+    </div>
+    <div class="row">
+        <input type="button" value="{{ledsLabel}}" class="btn-sys" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="toggleLeds" />
+        <input type="button" value="{{liftLabel}}" class="btn-sys" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="toggleLift" />
+        <input type="button" value="{{dndLabel}}" class="btn-sys" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="toggleDnd" />
+        <input type="button" value="{{notifLabel}}" class="btn-sys" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="toggleNotif" />
     </div>
     <text class="note" style="color: {{fgSub}};">{{noteText}}</text>
     <div class="row">

@@ -53,12 +53,31 @@ export default {
                 self.wps = msg.wps;
                 store.saveWaypoints(msg.wps);
                 self.drawOverlay();
+            } else if (msg.t === 'tactix_gps') {
+                var glat = Number(msg.lat);
+                var glon = Number(msg.lon);
+                if (isFinite(glat) && isFinite(glon) && (Math.abs(glat) > 0.0001 || Math.abs(glon) > 0.0001)) {
+                    self.lat = glat;
+                    self.lon = glon;
+                    self.save();
+                    self.hudText = 'PHN Z' + self.zoom + ' ' + geo.toMgrs(self.lat, self.lon, 3).slice(-9);
+                    self.drawOverlay();
+                }
             }
         });
     },
     onShow: function () {
         var self = this;
+        sensors.applyDisplayProfile(self.nvg, self.nvgBright);
+        if (!self.stealth) {
+            bridge.start(function (err) {
+                if (!err && self.lat === 0 && self.lon === 0) {
+                    bridge.send({ t: 'tactix_gps_req' });
+                }
+            });
+        }
         store.loadState(function (st) {
+            var prevStealth = self.stealth;
             self.loadFromState(st);
             sensors.applyDisplayProfile(self.nvg, self.nvgBright);
             if (self.gpsMode === 'cont') {
@@ -78,6 +97,12 @@ export default {
             } else {
                 self.hudText = 'GPS OFF · Z' + self.zoom;
             }
+            if (!self.stealth && self.stealth !== prevStealth) {
+                bridge.start();
+            }
+            if (!self.stealth && self.lat === 0 && self.lon === 0) {
+                bridge.send({ t: 'tactix_gps_req' });
+            }
         });
         sensors.subscribeCompass(function (deg) {
             self.heading = deg;
@@ -88,6 +113,7 @@ export default {
     onHide: function () {
         sensors.unsubscribeGps();
         sensors.unsubscribeCompass();
+        bridge.stop();
     },
     onDestroy: function () {
         this.onHide();
@@ -241,5 +267,6 @@ export default {
         sensors.applyDisplayProfile(this.nvg, this.nvgBright);
         this.drawOverlay();
     },
-    goBack: function () { router.back(); }
+    onRootSwipe: function (e) { if (e && e.direction === 'right') this.goBack(); },
+    goBack: function () { router.replace({ uri: 'pages/main/main' }); }
 };

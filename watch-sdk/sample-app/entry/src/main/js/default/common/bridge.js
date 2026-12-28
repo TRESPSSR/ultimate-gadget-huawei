@@ -8,7 +8,7 @@
  *  - Keep JSON messages <= 1000 UTF-8 bytes; use P2P type-7 files for map tiles & larger payloads.
  */
 
-var DEFAULT_PHONE_PACKAGE = 'nodomain.freeyourgadget.gadgetbridge';
+var DEFAULT_PHONE_PACKAGE = 'com.qtekfun.ultimategadget.play';
 // Matches UltimateGadget's HuaweiCustomAppRegistry.DEFAULT_PHONE_FINGERPRINT
 var DEFAULT_PHONE_FINGERPRINT = 'CA612C488CBB19EE1601EAFFFE084ED6AC674AF264A861D9101CF1A3A191693E';
 var STEP_DELAY = 60;

@@ -35,12 +35,38 @@ export default {
             self.wps = list;
             self.updateHud();
         });
+        bridge.listen(function (msg) {
+            if (!msg || !msg.t || self.stealth) return;
+            if (msg.t === 'tactix_wps' && Array.isArray(msg.wps)) {
+                self.wps = msg.wps;
+                store.saveWaypoints(msg.wps);
+                self.updateHud();
+            } else if (msg.t === 'tactix_wp_ok') {
+                self.indexText = 'Saved: ' + (msg.name || 'WP');
+            } else if (msg.t === 'tactix_gps') {
+                var glat = Number(msg.lat);
+                var glon = Number(msg.lon);
+                if (isFinite(glat) && isFinite(glon) && (Math.abs(glat) > 0.0001 || Math.abs(glon) > 0.0001)) {
+                    self.lat = glat;
+                    self.lon = glon;
+                    self.updateHud();
+                }
+            }
+        });
     },
     onShow: function () {
         var self = this;
+        sensors.applyDisplayProfile(self.nvg, self.nvgBright);
+        if (!self.stealth) {
+            bridge.start();
+        }
         store.loadState(function (st) {
+            var prevStealth = self.stealth;
             self.loadFromState(st);
             sensors.applyDisplayProfile(self.nvg, self.nvgBright);
+            if (!self.stealth && self.stealth !== prevStealth) {
+                bridge.start();
+            }
             if (self.gpsMode === 'cont') {
                 sensors.subscribeGps(function (d) {
                     self.lat = d.latitude || self.lat;
@@ -63,6 +89,7 @@ export default {
     onHide: function () {
         sensors.unsubscribeGps();
         sensors.unsubscribeCompass();
+        bridge.stop();
     },
     loadFromState: function (st) {
         if (!st) return;
@@ -142,5 +169,6 @@ export default {
         if (!this.stealth) store.saveWaypoints(this.wps);
         this.updateHud();
     },
-    goBack: function () { router.back(); }
+    onRootSwipe: function (e) { if (e && e.direction === 'right') this.goBack(); },
+    goBack: function () { router.replace({ uri: 'pages/main/main' }); }
 };

@@ -131,8 +131,8 @@ public class HuaweiP2PDevAssistApp extends HuaweiBaseP2PService {
                 manager.getSupportProvider().getHuaweiAppManager().requestAppList();
                 break;
             case 0x67: {
-                String hint = retCode == 103 ? " — " + HuaweiAppManager.buildInstallFailureHint(-1) : "";
-                String msg = "DevEco install failed (error " + retCode + ")" + hint;
+                String hint = describeDevEcoError(retCode);
+                String msg = "DevEco install failed (error " + retCode + ")" + (hint.isEmpty() ? "" : " — " + hint);
                 GB.toast(manager.getSupportProvider().getContext(), msg, Toast.LENGTH_LONG, GB.ERROR);
                 emit(deviceAddress, lastPackageHint, retCode, 0, "FAILED", msg);
                 HuaweiCustomAppRegistry.clearPendingInstall();
@@ -155,6 +155,27 @@ public class HuaweiP2PDevAssistApp extends HuaweiBaseP2PService {
             default:
                 emit(deviceAddress, lastPackageHint, retCode, -1, "EVENT", "DevEco event 0x" + Integer.toHexString(event) + " code=" + retCode);
                 break;
+        }
+    }
+
+    public static String describeDevEcoError(int code) {
+        switch (code) {
+            case 23:
+                return "signature verification failed";
+            case 27:
+                return "incompatible or missing permission";
+            case 28:
+                return "version downgrade (bump config.json version.code)";
+            case 40:
+                return "invalid package/config parse error";
+            case 46:
+                return "invalid reqPermissions (requires usedScene: { ability, when })";
+            case 47:
+                return "invalid profile or ability declaration";
+            case 103:
+                return HuaweiAppManager.buildInstallFailureHint(-1);
+            default:
+                return "";
         }
     }
 

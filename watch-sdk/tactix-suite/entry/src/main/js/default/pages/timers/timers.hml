@@ -1,4 +1,4 @@
-<div class="root" style="background-color: {{bgColor}};">
+<div class="root" style="background-color: {{bgColor}};" onswipe="onRootSwipe">
     <text class="title" style="color: {{fgSub}};">{{shiftText}}</text>
     <text class="clock" style="color: {{fgAccent}};">{{timeText}}</text>
     <div class="row">
@@ -13,8 +13,9 @@
         <input type="button" value="RESET" class="btn" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="resetTimer" />
     </div>
     <div class="row">
-        <input type="button" value="{{repeatBtnLabel}}" class="btn-wide" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="toggleRepeat" />
-        <input type="button" value="TEST VIB" class="btn" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="testVib" />
+        <input type="button" value="{{repeatBtnLabel}}" class="btn-rep" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="toggleRepeat" />
+        <input type="button" value="WATCH ALM" class="btn-alm" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="setWatchAlarm" />
+        <input type="button" value="VIB" class="btn-vib" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="testVib" />
     </div>
     <input type="button" value="BACK" class="btn-back" style="background-color: {{btnBg}}; color: {{btnFg}};" onclick="goBack" />
 </div>

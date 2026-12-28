@@ -16,9 +16,14 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.devices.huawei.tactix
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
 import android.os.Handler
 import android.os.Looper
+import androidx.core.content.ContextCompat
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper
@@ -26,9 +31,12 @@ import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiConstants
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.Alarm as AlarmModel
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.HuaweiSupportProvider
+import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.requests.SendGpsAndTimeToDeviceRequest
+import nodomain.freeyourgadget.gadgetbridge.webview.CurrentPosition
 import org.json.JSONObject
 import org.slf4j.LoggerFactory
 import java.util.Locale
+import kotlin.math.abs
 
 /**
  * Controls real Huawei Watch GT 5 Pro OPSEC/NVG hardware settings over Gadgetbridge BLE:
@@ -267,6 +275,201 @@ object TactixOpsecController {
             btDisconnected = btOff,
             gpsMode = gpsMode,
         )
+    }
+
+    data class WatchSystemState(
+        val opticalLedsOn: Boolean,
+        val liftWakeOn: Boolean,
+        val dndOn: Boolean,
+        val notificationsOn: Boolean,
+        val disconnectAlertOn: Boolean,
+    )
+
+    fun readWatchSystemState(ctx: Context, mac: String): WatchSystemState {
+        val prefs = GBApplication.getDeviceSpecificSharedPrefs(mac)
+        val hrOn = prefs.getBoolean(DeviceSettingsPreferenceConst.PREF_HEARTRATE_AUTOMATIC_ENABLE, false)
+        val spoOn = prefs.getBoolean(DeviceSettingsPreferenceConst.PREF_SPO_AUTOMATIC_ENABLE, false)
+        val liftOn = prefs.getBoolean(DeviceSettingsPreferenceConst.PREF_LIFTWRIST_NOSHED, false)
+        val dndMode = prefs.getString(DeviceSettingsPreferenceConst.PREF_DO_NOT_DISTURB, DeviceSettingsPreferenceConst.PREF_DO_NOT_DISTURB_OFF)
+            ?: DeviceSettingsPreferenceConst.PREF_DO_NOT_DISTURB_OFF
+        val notifOn = prefs.getBoolean(DeviceSettingsPreferenceConst.PREF_NOTIFICATION_ENABLE, false)
+        val discOn = prefs.getBoolean(DeviceSettingsPreferenceConst.PREF_DISCONNECTNOTIF_NOSHED, false)
+        return WatchSystemState(
+            opticalLedsOn = hrOn || spoOn,
+            liftWakeOn = liftOn,
+            dndOn = dndMode != DeviceSettingsPreferenceConst.PREF_DO_NOT_DISTURB_OFF,
+            notificationsOn = notifOn,
+            disconnectAlertOn = discOn,
+        )
+    }
+
+    fun applyWatchSystemSetting(
+        ctx: Context,
+        sp: HuaweiSupportProvider,
+        key: String,
+        enabled: Boolean,
+    ): WatchSystemState {
+        val mac = sp.device.address
+        val prefs = GBApplication.getDeviceSpecificSharedPrefs(mac)
+        val editor = prefs.edit()
+        val changed = mutableListOf<String>()
+
+        when (key) {
+            "optical_leds" -> {
+                if (!enabled) {
+                    for (k in OPTICAL_BOOL_KEYS) {
+                        if (prefs.getBoolean(k, false)) changed.add(k)
+                        editor.putBoolean(k, false)
+                    }
+                    for (k in listOf(
+                        DeviceSettingsPreferenceConst.PREF_HEARTRATE_AUTOMATIC_ENABLE,
+                        DeviceSettingsPreferenceConst.PREF_SPO_AUTOMATIC_ENABLE,
+                        HuaweiConstants.PREF_HUAWEI_TRUSLEEP,
+                    )) {
+                        if (k !in changed) changed.add(k)
+                    }
+                    TactixStore.setWatchSensorsKilled(ctx, true)
+                } else {
+                    editor.putBoolean(DeviceSettingsPreferenceConst.PREF_HEARTRATE_AUTOMATIC_ENABLE, true)
+                    editor.putBoolean(DeviceSettingsPreferenceConst.PREF_SPO_AUTOMATIC_ENABLE, true)
+                    changed.add(DeviceSettingsPreferenceConst.PREF_HEARTRATE_AUTOMATIC_ENABLE)
+                    changed.add(DeviceSettingsPreferenceConst.PREF_SPO_AUTOMATIC_ENABLE)
+                    TactixStore.setWatchSensorsKilled(ctx, false)
+                }
+                TactixStore.setLastWatchStatus(ctx, "Optical LEDs ${if (enabled) "ON" else "OFF"}")
+            }
+            "lift_wake" -> {
+                editor.putBoolean(DeviceSettingsPreferenceConst.PREF_LIFTWRIST_NOSHED, enabled)
+                changed.add(DeviceSettingsPreferenceConst.PREF_LIFTWRIST_NOSHED)
+                if (!enabled) {
+                    editor.putBoolean(DeviceSettingsPreferenceConst.PREF_DO_NOT_DISTURB_LIFT_WRIST, false)
+                    changed.add(DeviceSettingsPreferenceConst.PREF_DO_NOT_DISTURB_LIFT_WRIST)
+                }
+                TactixStore.setLastWatchStatus(ctx, "Lift-to-Wake ${if (enabled) "ON" else "OFF"}")
+            }
+            "dnd" -> {
+                editor.putString(
+                    DeviceSettingsPreferenceConst.PREF_DO_NOT_DISTURB,
+                    if (enabled) "automatic" else DeviceSettingsPreferenceConst.PREF_DO_NOT_DISTURB_OFF,
+                )
+                changed.add(DeviceSettingsPreferenceConst.PREF_DO_NOT_DISTURB)
+                TactixStore.setLastWatchStatus(ctx, "DND ${if (enabled) "ON" else "OFF"}")
+            }
+            "notifications" -> {
+                editor.putBoolean(DeviceSettingsPreferenceConst.PREF_NOTIFICATION_ENABLE, enabled)
+                changed.add(DeviceSettingsPreferenceConst.PREF_NOTIFICATION_ENABLE)
+                TactixStore.setLastWatchStatus(ctx, "Notifications ${if (enabled) "ON" else "OFF"}")
+            }
+            "disconnect_alert" -> {
+                editor.putBoolean(DeviceSettingsPreferenceConst.PREF_DISCONNECTNOTIF_NOSHED, enabled)
+                changed.add(DeviceSettingsPreferenceConst.PREF_DISCONNECTNOTIF_NOSHED)
+                TactixStore.setLastWatchStatus(ctx, "Disconnect alert ${if (enabled) "ON" else "OFF"}")
+            }
+            else -> {
+                LOG.warn("Unknown Tactix system setting key={}", key)
+                return readWatchSystemState(ctx, mac)
+            }
+        }
+        editor.apply()
+        dispatchConfigs(sp, changed)
+        HuaweiTactixRouter.pushWatchSystemState(ctx, sp)
+        return readWatchSystemState(ctx, mac)
+    }
+
+    fun pushPhoneGpsAndTimeSummary(
+        ctx: Context,
+        sp: HuaweiSupportProvider,
+        watchPkg: String = TactixStore.getWatchBundleId(ctx),
+        watchFp: String? = null,
+    ): String = pushPhoneGpsAndTime(ctx, sp, watchPkg, watchFp)
+        .getOrElse { err ->
+            val msg = err.message ?: "GPS+Time push failed"
+            TactixStore.setLastWatchStatus(ctx, msg)
+            msg
+        }
+
+    fun pushPhoneGpsAndTime(
+        ctx: Context,
+        sp: HuaweiSupportProvider,
+        watchPkg: String = TactixStore.getWatchBundleId(ctx),
+        watchFp: String? = null,
+    ): Result<String> {
+        var bestLoc: Location? = null
+        var sourceTag = ""
+
+        val hasFine = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val hasCoarse = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (hasFine || hasCoarse) {
+            val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            if (lm != null) {
+                for (provider in listOf(
+                    LocationManager.GPS_PROVIDER,
+                    LocationManager.NETWORK_PROVIDER,
+                    LocationManager.PASSIVE_PROVIDER,
+                )) {
+                    val loc = runCatching { lm.getLastKnownLocation(provider) }.getOrNull() ?: continue
+                    val valid = loc.latitude.isFinite() && loc.longitude.isFinite() &&
+                        (abs(loc.latitude) > 0.0001 || abs(loc.longitude) > 0.0001)
+                    if (!valid) continue
+                    if (bestLoc == null || loc.time > bestLoc.time) {
+                        bestLoc = loc
+                        sourceTag = provider.uppercase(Locale.US)
+                    }
+                }
+            }
+        }
+
+        if (bestLoc == null) {
+            val cur = runCatching { CurrentPosition().lastKnownLocation }.getOrNull()
+            if (cur != null && cur.latitude.isFinite() && cur.longitude.isFinite() &&
+                (abs(cur.latitude) > 0.0001 || abs(cur.longitude) > 0.0001)
+            ) {
+                bestLoc = cur
+                sourceTag = "PREFS"
+            }
+        }
+
+        val lat: Double
+        val lon: Double
+        val alt: Double
+        val acc: Float
+        val fixTimeMs: Long
+        if (bestLoc != null) {
+            lat = bestLoc.latitude
+            lon = bestLoc.longitude
+            alt = if (bestLoc.hasAltitude()) bestLoc.altitude else 0.0
+            acc = if (bestLoc.hasAccuracy()) bestLoc.accuracy else 0f
+            fixTimeMs = if (bestLoc.time > 0L) bestLoc.time else System.currentTimeMillis()
+        } else {
+            val (centerLat, centerLon) = TactixStore.getLastCenter(ctx)
+            if (!centerLat.isFinite() || !centerLon.isFinite() ||
+                (abs(centerLat) <= 0.0001 && abs(centerLon) <= 0.0001)
+            ) {
+                return Result.failure(
+                    IllegalStateException("No phone GPS fix available (grant Location permission or set coordinates in Map tab)"),
+                )
+            }
+            lat = centerLat
+            lon = centerLon
+            alt = 0.0
+            acc = 0f
+            fixTimeMs = System.currentTimeMillis()
+            sourceTag = "CENTER"
+        }
+
+        val timestampSec = (fixTimeMs / 1000L).toInt()
+        if (sp.deviceState.supportsGpsAndTimeToDevice()) {
+            runCatching {
+                SendGpsAndTimeToDeviceRequest(sp, timestampSec, lat, lon).doPerform()
+            }.onFailure { err ->
+                LOG.warn("SendGpsAndTimeToDeviceRequest failed (continuing with P2P tactix_gps)", err)
+            }
+        }
+        TactixStore.setLastCenter(ctx, lat, lon)
+        HuaweiTactixRouter.pushPhoneGps(ctx, sp, lat, lon, alt, acc, sourceTag, watchPkg, watchFp)
+        val msg = "GPS+Time pushed ($sourceTag: ${TactixGeoMath.toMgrs(lat, lon, 3)})"
+        TactixStore.setLastWatchStatus(ctx, msg)
+        return Result.success(msg)
     }
 
     fun executeKillSwitch(

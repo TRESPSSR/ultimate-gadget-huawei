@@ -16,6 +16,17 @@ export default {
         gpsMode: 'oneshot',
         zoom: 14,
         qnh: 1013.25,
+        lat: 0,
+        lon: 0,
+        alt: 0,
+        ledsOn: false,
+        liftOn: false,
+        dndOn: false,
+        notifOn: false,
+        ledsLabel: 'LED --',
+        liftLabel: 'LIFT --',
+        dndLabel: 'DND --',
+        notifLabel: 'NTF --',
         battPct: -1,
         charging: false,
         battHeader: 'BATT: --%',
@@ -43,13 +54,45 @@ export default {
         store.loadState(function (st) {
             self.loadFromState(st);
         });
+        bridge.listen(function (msg) {
+            if (!msg || !msg.t || self.stealth) return;
+            if (msg.t === 'tactix_sys_state') {
+                if (typeof msg.leds !== 'undefined') {
+                    self.ledsOn = !!msg.leds;
+                    self.sensorsOff = !self.ledsOn;
+                }
+                if (typeof msg.lift !== 'undefined') self.liftOn = !!msg.lift;
+                if (typeof msg.dnd !== 'undefined') self.dndOn = !!msg.dnd;
+                if (typeof msg.notif !== 'undefined') self.notifOn = !!msg.notif;
+                self.refreshUi();
+                self.noteText = 'Watch sys state synced';
+            } else if (msg.t === 'tactix_gps') {
+                self.noteText = 'Phone GPS+Time synced';
+            }
+        });
     },
     onShow: function () {
         var self = this;
+        sensors.applyDisplayProfile(self.nvg, self.nvgBright);
+        self.refreshBattery();
+        self.startBridge();
         store.loadState(function (st) {
+            var prevStealth = self.stealth;
             self.loadFromState(st);
             sensors.applyDisplayProfile(self.nvg, self.nvgBright);
             self.refreshBattery();
+            if (self.stealth !== prevStealth) {
+                self.startBridge();
+            }
+        });
+    },
+    startBridge: function () {
+        var self = this;
+        if (self.stealth) return;
+        bridge.start(function (err) {
+            if (!err) {
+                bridge.send({ t: 'tactix_sys_req' });
+            }
         });
     },
     onHide: function () {
@@ -59,6 +102,7 @@ export default {
         }
         this.killArmed = false;
         this.killBtnLabel = 'KILL SWITCH';
+        bridge.stop();
     },
     loadFromState: function (st) {
         if (!st) return;
@@ -69,6 +113,12 @@ export default {
         this.gpsMode = st.gpsMode || 'oneshot';
         this.zoom = st.zoom || 14;
         this.qnh = st.qnh || 1013.25;
+        if (!this.stealth) {
+            this.lat = st.lat || 0;
+            this.lon = st.lon || 0;
+            this.alt = st.alt || 0;
+        }
+        bridge.setStealth(this.stealth);
         this.refreshUi();
     },
     save: function () {
@@ -80,9 +130,9 @@ export default {
             gpsMode: this.gpsMode,
             zoom: this.zoom,
             qnh: this.qnh,
-            lat: 0,
-            lon: 0,
-            alt: 0,
+            lat: this.stealth ? 0 : this.lat,
+            lon: this.stealth ? 0 : this.lon,
+            alt: this.stealth ? 0 : this.alt,
             mgrsPrec: 5
         });
     },
@@ -91,6 +141,10 @@ export default {
         this.brightLabel = 'LVL ' + this.nvgBright;
         this.stealthLabel = this.stealth ? 'STLTH ON' : 'STLTH OFF';
         this.gpsLabel = GPS_LABELS[this.gpsMode] || 'GPS: 1-FIX';
+        this.ledsLabel = this.ledsOn ? 'LED ON' : 'LED OFF';
+        this.liftLabel = this.liftOn ? 'LIFT ON' : 'LIFT OFF';
+        this.dndLabel = this.dndOn ? 'DND ON' : 'DND OFF';
+        this.notifLabel = this.notifOn ? 'NTF ON' : 'NTF OFF';
         this.bgColor = '#000000';
         if (this.nvg) {
             this.fgMain = '#ff3b30';
@@ -184,6 +238,46 @@ export default {
         this.refreshUi();
         sensors.vibrate('short');
     },
+    sendSysSetting: function (key, nextVal) {
+        if (this.stealth) {
+            this.noteText = 'Stealth ON: P2P disabled';
+            return;
+        }
+        bridge.send({ t: 'tactix_sys_set', key: key, val: nextVal ? 1 : 0 });
+        this.noteText = 'Sent ' + key + '=' + (nextVal ? 'ON' : 'OFF');
+        sensors.vibrate('short');
+    },
+    toggleLeds: function () {
+        this.ledsOn = !this.ledsOn;
+        this.sensorsOff = !this.ledsOn;
+        this.refreshUi();
+        this.save();
+        this.sendSysSetting('optical_leds', this.ledsOn);
+    },
+    toggleLift: function () {
+        this.liftOn = !this.liftOn;
+        this.refreshUi();
+        this.sendSysSetting('lift_wake', this.liftOn);
+    },
+    toggleDnd: function () {
+        this.dndOn = !this.dndOn;
+        this.refreshUi();
+        this.sendSysSetting('dnd', this.dndOn);
+    },
+    toggleNotif: function () {
+        this.notifOn = !this.notifOn;
+        this.refreshUi();
+        this.sendSysSetting('notifications', this.notifOn);
+    },
+    requestPhoneGps: function () {
+        if (this.stealth) {
+            this.noteText = 'Stealth ON: GPS assist off';
+            return;
+        }
+        bridge.send({ t: 'tactix_gps_req' });
+        this.noteText = 'Requesting Phone GPS+Time...';
+        sensors.vibrate('short');
+    },
     tapKillSwitch: function () {
         var self = this;
         if (!self.killArmed) {
@@ -222,5 +316,6 @@ export default {
         this.killBtnLabel = 'KILL SWITCH';
         this.noteText = 'Cancelled';
     },
-    goBack: function () { router.back(); }
+    onRootSwipe: function (e) { if (e && e.direction === 'right') this.goBack(); },
+    goBack: function () { router.replace({ uri: 'pages/main/main' }); }
 };
